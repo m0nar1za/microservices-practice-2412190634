@@ -64,8 +64,8 @@ services:
   user-service:
     build: ./services/user-service
     restart: unless-stopped
-    ports:
-      - "8081:8081"
+    expose:
+      - "8081"
     environment:
       DB_URL: jdbc:mysql://user-db:3306/user_db
       DB_USER: root
@@ -73,6 +73,9 @@ services:
       NACOS_SERVER_ADDR: nacos:8848
       NACOS_USERNAME: nacos
       NACOS_PASSWORD: ${NACOS_PASSWORD}
+      JWT_SECRET: ${JWT_SECRET:-local-dev-only-secret-change-me-32bytes}
+      JWT_ISSUER: ${JWT_ISSUER:-grocery-auth}
+      JWT_EXPIRATION_SECONDS: ${JWT_EXPIRATION_SECONDS:-7200}
     depends_on:
       user-db:
         condition: service_healthy
@@ -81,12 +84,11 @@ services:
     networks:
       - grocery-net
 
-  # 商品服务实例 1：宿主机 8082，容器内 8082
   product-service:
     build: ./services/product-service
     restart: unless-stopped
-    ports:
-      - "8082:8082"
+    expose:
+      - "8082"
     environment:
       INSTANCE_ID: product-1
       DB_URL: jdbc:mysql://product-db:3306/product_db
@@ -103,13 +105,11 @@ services:
     networks:
       - grocery-net
 
-  # 商品服务实例 2：宿主机 8092，容器内仍是 8082
-  # 两个实例注册到 Nacos 的同一个服务名 product-service，供 OpenFeign 负载均衡
   product-service-2:
     build: ./services/product-service
     restart: unless-stopped
-    ports:
-      - "8092:8082"
+    expose:
+      - "8082"
     environment:
       INSTANCE_ID: product-2
       DB_URL: jdbc:mysql://product-db:3306/product_db
@@ -129,8 +129,8 @@ services:
   order-service:
     build: ./services/order-service
     restart: unless-stopped
-    ports:
-      - "8083:8083"
+    expose:
+      - "8083"
     environment:
       DB_URL: jdbc:mysql://order-db:3306/order_db
       DB_USER: root
@@ -142,6 +142,31 @@ services:
       order-db:
         condition: service_healthy
       nacos:
+        condition: service_started
+    networks:
+      - grocery-net
+
+  gateway-service:
+    build: ./services/gateway-service
+    restart: unless-stopped
+    ports:
+      - "8080:8080"
+    expose:
+      - "8080"
+    environment:
+      NACOS_SERVER_ADDR: nacos:8848
+      NACOS_USERNAME: nacos
+      NACOS_PASSWORD: ${NACOS_PASSWORD}
+      JWT_SECRET: ${JWT_SECRET:-local-dev-only-secret-change-me-32bytes}
+      JWT_ISSUER: ${JWT_ISSUER:-grocery-auth}
+    depends_on:
+      nacos:
+        condition: service_started
+      user-service:
+        condition: service_started
+      product-service:
+        condition: service_started
+      order-service:
         condition: service_started
     networks:
       - grocery-net

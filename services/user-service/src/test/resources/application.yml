@@ -12,3 +12,8 @@ spring:
     database-platform: org.hibernate.dialect.H2Dialect
     hibernate:
       ddl-auto: create-drop
+
+jwt:
+  secret: test-only-secret-change-me-32-bytes-minimum
+  issuer: grocery-auth
+  expiration-seconds: 7200

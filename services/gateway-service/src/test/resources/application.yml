@@ -1,0 +1,9 @@
+spring:
+  cloud:
+    nacos:
+      discovery:
+        enabled: false
+
+jwt:
+  secret: test-only-secret-change-me-32-bytes-minimum
+  issuer: grocery-auth
