@@ -1,0 +1,13 @@
+grocery:
+  order:
+    max-quantity: 5
+    enabled: true
+
+spring:
+  cloud:
+    openfeign:
+      client:
+        config:
+          default:
+            connectTimeout: 2000
+            readTimeout: 3000

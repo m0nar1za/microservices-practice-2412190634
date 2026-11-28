@@ -7,7 +7,7 @@
 
 ## 项目简介
 
-本项目是一个面向城市社区的线上生鲜团购平台，连接供应商、团长与社区居民，覆盖商品浏览、下单、库存扣减、订单生成等核心链路。当前版本按微服务架构组织：用户、商品、订单三个独立服务，各自拥有独立数据库，通过 Nacos 完成服务注册与发现；Week09 新增 `gateway-service` 统一入口和 JWT 认证授权。
+本项目是一个面向城市社区的线上生鲜团购平台，连接供应商、团长与社区居民，覆盖商品浏览、下单、库存扣减、订单生成等核心链路。当前版本按微服务架构组织：用户、商品、订单三个独立服务，各自拥有独立数据库，通过 Nacos 完成服务注册与发现；Week09 新增 `gateway-service` 统一入口和 JWT 认证授权；Week10 接入 Nacos Config，集中管理 dev/test 非敏感配置并支持动态刷新。
 
 ## 测试账号与角色
 
@@ -65,7 +65,7 @@ graph TD
 - Spring Data JPA + MySQL 8.4.11
 - Spring Cloud Gateway Server WebFlux
 - Spring Cloud OpenFeign + Spring Cloud LoadBalancer
-- Spring Cloud Alibaba Nacos Discovery 2025.1.0.0
+- Spring Cloud Alibaba Nacos Discovery / Config 2025.1.0.0
 - Spring Security Crypto（BCrypt）
 - JJWT 0.12.6（HS256）
 - Spring Boot Actuator
@@ -85,6 +85,8 @@ graph TD
 ├── docs/                     # 每周作业记录与设计文档
 ├── scripts/
 │   ├── init-env.sh           # 生成 .env
+│   ├── init-config.sh        # 发布 Nacos dev/test 配置
+│   ├── config-test.sh        # 读取/动态刷新/恢复配置
 │   ├── smoke-test.sh         # 冒烟验证
 │   └── auth-test.sh          # Week09 认证与鉴权测试
 ├── compose.yaml
@@ -109,10 +111,18 @@ bash scripts/init-env.sh
 
 JWT 使用同一个 `JWT_SECRET` 同时配置网关和 user-service。未设置时 Compose 使用本地开发默认值；真实部署请在 `.env` 中设置至少 32 字节的随机密钥。
 
+Week10 的非敏感配置由 Nacos Config 管理。首次启动前先发布 dev/test 配置：
+
+```bash
+bash scripts/init-config.sh
+```
+
+默认使用 `APP_ENV=dev`、`NACOS_CONFIG_GROUP=GROCERY_DEV`；切到 test 时使用 `APP_ENV=test`、`NACOS_CONFIG_GROUP=GROCERY_TEST`。Data ID、Group 和用途见 [配置中心设计](docs/configuration.md)。
+
 ### 3. 启动
 
 ```bash
-docker compose up -d --build
+APP_ENV=dev NACOS_CONFIG_GROUP=GROCERY_DEV docker compose up -d --build
 docker compose ps
 ```
 
@@ -131,7 +141,7 @@ curl -s http://localhost:8080/actuator/health
 
 http://127.0.0.1:18080
 
-账号 `nacos`，密码见 `.env` 的 `NACOS_PASSWORD`。服务列表应看到 `gateway-service`、`user-service`、`order-service`、`product-service`，分组 `PERSONAL_GROUP`；product-service 有 2 个实例。
+账号 `nacos`，密码见 `.env` 的 `NACOS_PASSWORD`。服务列表应看到 `gateway-service`、`user-service`、`order-service`、`product-service`，分组 `PERSONAL_GROUP`；product-service 有 2 个实例。配置列表中应看到 `GROCERY_DEV` 和 `GROCERY_TEST` 两组配置，共 8 个 Data ID。
 
 ## 认证与鉴权
 
@@ -247,6 +257,9 @@ curl -i -X POST http://localhost:8080/api/orders \
 ## 测试
 
 ```bash
+# Week10 配置读取、动态刷新与恢复
+APP_ENV=dev NACOS_CONFIG_GROUP=GROCERY_DEV bash scripts/config-test.sh
+
 # Week09 认证与鉴权，走网关
 bash scripts/auth-test.sh
 
@@ -273,6 +286,9 @@ Week09 的 `auth-test.sh` 覆盖 13 项：公开健康检查、未登录 401、r
 | 登录、JWT 签发与验签、BCrypt 密码 | 已完成 |
 | 401/403、ADMIN 角色校验、防伪造身份头 | 已完成 |
 | 下游服务不发布宿主机端口 | 已完成 |
+| Nacos Config 集中管理非敏感配置 | 已完成 |
+| dev/test 多环境配置 | 已完成 |
+| 配置动态刷新（@RefreshScope） | 已完成 |
 | 分布式事务/最终一致性 | 未实现 |
 | 支付、核销、消息通知 | 未实现 |
 | 监控/链路追踪 | 未实现 |
@@ -290,6 +306,7 @@ Week09 的 `auth-test.sh` 覆盖 13 项：公开健康检查、未登录 401、r
 - [Week 07：Nacos 服务发现](docs/homework/week-07/index.md)
 - [Week 08：服务通信与负载均衡](docs/homework/week-08/index.md)
 - [Week 09：API 网关与认证授权](docs/homework/week-09/index.md)
+- [Week 10：Nacos 配置管理](docs/homework/week-10/index.md)
 
 设计文档：
 
@@ -297,6 +314,7 @@ Week09 的 `auth-test.sh` 覆盖 13 项：公开健康检查、未登录 401、r
 - [数据库设计](docs/database.md)
 - [微服务拆分设计](docs/microservices-design.md)
 - [安全设计：API Gateway 与 JWT](docs/security.md)
+- [配置中心设计：Nacos Config](docs/configuration.md)
 
 ## 历史版本说明
 
@@ -309,4 +327,6 @@ Week09 的 `auth-test.sh` 覆盖 13 项：公开健康检查、未登录 401、r
 - **服务不在 Nacos**：Nacos 可能还没 ready，等 30 秒或 `docker compose restart gateway-service user-service`。
 - **登录返回 501/连接失败**：确认 gateway 和 user-service 的 `JWT_SECRET` 一致，且 user-service 已启动。
 - **访问 8081/8082/8083 失败**：这是预期行为，Week09 起下游端口不对外发布，请通过 8080 访问。
+- **配置不生效**：先执行 `bash scripts/init-config.sh`，再确认 `APP_ENV`/`NACOS_CONFIG_GROUP` 与 Data ID 的 dev/test 后缀一致。
+- **动态刷新不生效**：确认接口所在 Bean 使用 `@RefreshScope`，并查看 `config-test.sh` 输出。
 - **端口被占用**：8080、18080、8848、9848 中任一端口冲突都会导致启动失败。

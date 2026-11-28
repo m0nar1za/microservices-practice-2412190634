@@ -1,0 +1,7 @@
+grocery:
+  product:
+    low-stock-threshold: 3
+
+logging:
+  level:
+    com.zjgsu.ghy.service: DEBUG

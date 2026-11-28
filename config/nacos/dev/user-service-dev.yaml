@@ -1,0 +1,6 @@
+jwt:
+  expiration-seconds: 7200
+
+logging:
+  level:
+    com.zjgsu.ghy.security: DEBUG

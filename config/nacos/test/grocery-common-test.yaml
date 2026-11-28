@@ -1,0 +1,16 @@
+grocery:
+  common:
+    env: test
+    description: 自动化测试或演示环境
+
+logging:
+  level:
+    com.zjgsu.ghy: DEBUG
+    org.springframework.cloud.openfeign: DEBUG
+
+spring:
+  datasource:
+    hikari:
+      maximum-pool-size: 2
+      minimum-idle: 1
+      connection-timeout: 3000

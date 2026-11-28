@@ -12,6 +12,7 @@ fi
 DB_PASSWORD="$(openssl rand -hex 16)"
 NACOS_TOKEN="$(openssl rand -base64 32)"
 NACOS_IDENTITY_VALUE="$(openssl rand -hex 16)"
+JWT_SECRET="$(openssl rand -base64 32)"
 
 cat > .env <<EOFX
 MYSQL_ROOT_PASSWORD=$DB_PASSWORD
@@ -23,6 +24,10 @@ NACOS_AUTH_TOKEN=$NACOS_TOKEN
 NACOS_AUTH_IDENTITY_KEY=courseServerIdentity
 NACOS_AUTH_IDENTITY_VALUE=$NACOS_IDENTITY_VALUE
 NACOS_PASSWORD=nacos
+
+JWT_SECRET=$JWT_SECRET
+JWT_ISSUER=grocery-auth
+
 EOFX
 
 chmod 600 .env
@@ -30,3 +35,4 @@ chmod 600 .env
 echo "已生成 .env (权限 600)。"
 echo "Nacos 控制台默认账号: nacos / nacos"
 echo "如果你在 Nacos 控制台修改了密码，请同步修改 .env 的 NACOS_PASSWORD。"
+echo "dev/test 配置通过 APP_ENV 与 NACOS_CONFIG_GROUP 切换。"

@@ -73,6 +73,8 @@ services:
       NACOS_SERVER_ADDR: nacos:8848
       NACOS_USERNAME: nacos
       NACOS_PASSWORD: ${NACOS_PASSWORD}
+      APP_ENV: ${APP_ENV:-dev}
+      NACOS_CONFIG_GROUP: ${NACOS_CONFIG_GROUP:-GROCERY_DEV}
       JWT_SECRET: ${JWT_SECRET:-local-dev-only-secret-change-me-32bytes}
       JWT_ISSUER: ${JWT_ISSUER:-grocery-auth}
       JWT_EXPIRATION_SECONDS: ${JWT_EXPIRATION_SECONDS:-7200}
@@ -97,6 +99,8 @@ services:
       NACOS_SERVER_ADDR: nacos:8848
       NACOS_USERNAME: nacos
       NACOS_PASSWORD: ${NACOS_PASSWORD}
+      APP_ENV: ${APP_ENV:-dev}
+      NACOS_CONFIG_GROUP: ${NACOS_CONFIG_GROUP:-GROCERY_DEV}
     depends_on:
       product-db:
         condition: service_healthy
@@ -118,6 +122,8 @@ services:
       NACOS_SERVER_ADDR: nacos:8848
       NACOS_USERNAME: nacos
       NACOS_PASSWORD: ${NACOS_PASSWORD}
+      APP_ENV: ${APP_ENV:-dev}
+      NACOS_CONFIG_GROUP: ${NACOS_CONFIG_GROUP:-GROCERY_DEV}
     depends_on:
       product-db:
         condition: service_healthy
@@ -138,6 +144,8 @@ services:
       NACOS_SERVER_ADDR: nacos:8848
       NACOS_USERNAME: nacos
       NACOS_PASSWORD: ${NACOS_PASSWORD}
+      APP_ENV: ${APP_ENV:-dev}
+      NACOS_CONFIG_GROUP: ${NACOS_CONFIG_GROUP:-GROCERY_DEV}
     depends_on:
       order-db:
         condition: service_healthy
@@ -157,6 +165,8 @@ services:
       NACOS_SERVER_ADDR: nacos:8848
       NACOS_USERNAME: nacos
       NACOS_PASSWORD: ${NACOS_PASSWORD}
+      APP_ENV: ${APP_ENV:-dev}
+      NACOS_CONFIG_GROUP: ${NACOS_CONFIG_GROUP:-GROCERY_DEV}
       JWT_SECRET: ${JWT_SECRET:-local-dev-only-secret-change-me-32bytes}
       JWT_ISSUER: ${JWT_ISSUER:-grocery-auth}
     depends_on:

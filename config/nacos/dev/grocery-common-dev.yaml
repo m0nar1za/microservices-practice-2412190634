@@ -1,0 +1,16 @@
+grocery:
+  common:
+    env: dev
+    description: 本地开发环境
+
+logging:
+  level:
+    com.zjgsu.ghy: INFO
+    org.springframework.cloud.openfeign: INFO
+
+spring:
+  datasource:
+    hikari:
+      maximum-pool-size: 5
+      minimum-idle: 1
+      connection-timeout: 3000
