@@ -2,6 +2,7 @@ package com.zjgsu.ghy.service;
 
 import com.zjgsu.ghy.client.ProductClient;
 import com.zjgsu.ghy.dto.ProductDeductResponse;
+import com.zjgsu.ghy.event.OrderCreatedEvent;
 import com.zjgsu.ghy.exception.InsufficientStockException;
 import com.zjgsu.ghy.exception.ProductNotFoundException;
 import com.zjgsu.ghy.exception.ProductServiceUnavailableException;
@@ -12,6 +13,7 @@ import org.junit.jupiter.api.extension.ExtendWith;
 import org.mockito.InjectMocks;
 import org.mockito.Mock;
 import org.mockito.junit.jupiter.MockitoExtension;
+import org.springframework.context.ApplicationEventPublisher;
 import org.springframework.web.server.ResponseStatusException;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
@@ -29,6 +31,9 @@ class OrderServiceTest {
 
     @Mock
     private ProductClient productClient;
+
+    @Mock
+    private ApplicationEventPublisher eventPublisher;
 
     @InjectMocks
     private OrderService orderService;
@@ -48,6 +53,7 @@ class OrderServiceTest {
         assertEquals(10L, result.getId());
         assertEquals("product-1", result.getProductInstanceId());
         verify(repository).save(any(Order.class));
+        verify(eventPublisher).publishEvent(any(OrderCreatedEvent.class));
     }
 
     @Test
@@ -60,6 +66,7 @@ class OrderServiceTest {
 
         assertEquals(404, exception.getStatusCode().value());
         verify(repository, never()).save(any(Order.class));
+        verify(eventPublisher, never()).publishEvent(any());
     }
 
     @Test
@@ -72,6 +79,7 @@ class OrderServiceTest {
 
         assertEquals(409, exception.getStatusCode().value());
         verify(repository, never()).save(any(Order.class));
+        verify(eventPublisher, never()).publishEvent(any());
     }
 
     @Test
@@ -84,6 +92,7 @@ class OrderServiceTest {
 
         assertEquals(503, exception.getStatusCode().value());
         verify(repository, never()).save(any(Order.class));
+        verify(eventPublisher, never()).publishEvent(any());
     }
 
     private Order order(Long productId, Integer quantity) {

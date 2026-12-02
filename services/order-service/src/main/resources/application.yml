@@ -8,6 +8,20 @@ spring:
     import:
       - optional:nacos:grocery-common-${APP_ENV:dev}.yaml
       - optional:nacos:order-service-${APP_ENV:dev}.yaml
+  rabbitmq:
+    host: ${RABBITMQ_HOST:localhost}
+    port: ${RABBITMQ_PORT:5672}
+    username: ${RABBITMQ_USERNAME:grocery}
+    password: ${RABBITMQ_PASSWORD:grocery}
+    virtual-host: ${RABBITMQ_VHOST:/}
+    listener:
+      simple:
+        auto-startup: true
+        default-requeue-rejected: false
+        retry:
+          enabled: true
+          max-attempts: 3
+          initial-interval: 1000
   cloud:
     nacos:
       discovery:

@@ -7,7 +7,7 @@
 
 ## 项目简介
 
-本项目是一个面向城市社区的线上生鲜团购平台，连接供应商、团长与社区居民，覆盖商品浏览、下单、库存扣减、订单生成等核心链路。当前版本按微服务架构组织：用户、商品、订单三个独立服务，各自拥有独立数据库，通过 Nacos 完成服务注册与发现；Week09 新增 `gateway-service` 统一入口和 JWT 认证授权；Week10 接入 Nacos Config，集中管理 dev/test 非敏感配置并支持动态刷新。
+本项目是一个面向城市社区的线上生鲜团购平台，连接供应商、团长与社区居民，覆盖商品浏览、下单、库存扣减、订单生成等核心链路。当前版本按微服务架构组织：用户、商品、订单三个独立服务，各自拥有独立数据库，通过 Nacos 完成服务注册与发现；Week09 新增 `gateway-service` 统一入口和 JWT 认证授权；Week10 接入 Nacos Config，集中管理 dev/test 非敏感配置并支持动态刷新；Week11 接入 RabbitMQ，用 OrderCreated 事件异步累计商品销量。
 
 ## 测试账号与角色
 
@@ -69,6 +69,7 @@ graph TD
 - Spring Security Crypto（BCrypt）
 - JJWT 0.12.6（HS256）
 - Spring Boot Actuator
+- RabbitMQ 4.3.6 + Spring AMQP
 - Docker / Docker Compose
 - JUnit 5 + Mockito + H2
 
@@ -88,7 +89,8 @@ graph TD
 │   ├── init-config.sh        # 发布 Nacos dev/test 配置
 │   ├── config-test.sh        # 读取/动态刷新/恢复配置
 │   ├── smoke-test.sh         # 冒烟验证
-│   └── auth-test.sh          # Week09 认证与鉴权测试
+│   ├── auth-test.sh          # Week09 认证与鉴权测试
+│   └── message-test.sh       # Week11 异步消息测试
 ├── compose.yaml
 └── README.md
 ```
@@ -257,6 +259,9 @@ curl -i -X POST http://localhost:8080/api/orders \
 ## 测试
 
 ```bash
+# Week11 异步消息：下单 → RabbitMQ → 商品销量
+bash scripts/message-test.sh
+
 # Week10 配置读取、动态刷新与恢复
 APP_ENV=dev NACOS_CONFIG_GROUP=GROCERY_DEV bash scripts/config-test.sh
 
@@ -289,6 +294,8 @@ Week09 的 `auth-test.sh` 覆盖 13 项：公开健康检查、未登录 401、r
 | Nacos Config 集中管理非敏感配置 | 已完成 |
 | dev/test 多环境配置 | 已完成 |
 | 配置动态刷新（@RefreshScope） | 已完成 |
+| RabbitMQ 领域事件、生产/消费 | 已完成 |
+| 异步销量统计与 eventId 幂等 | 已完成 |
 | 分布式事务/最终一致性 | 未实现 |
 | 支付、核销、消息通知 | 未实现 |
 | 监控/链路追踪 | 未实现 |
@@ -307,6 +314,7 @@ Week09 的 `auth-test.sh` 覆盖 13 项：公开健康检查、未登录 401、r
 - [Week 08：服务通信与负载均衡](docs/homework/week-08/index.md)
 - [Week 09：API 网关与认证授权](docs/homework/week-09/index.md)
 - [Week 10：Nacos 配置管理](docs/homework/week-10/index.md)
+- [Week 11：异步消息](docs/homework/week-11/index.md)
 
 设计文档：
 
@@ -315,6 +323,7 @@ Week09 的 `auth-test.sh` 覆盖 13 项：公开健康检查、未登录 401、r
 - [微服务拆分设计](docs/microservices-design.md)
 - [安全设计：API Gateway 与 JWT](docs/security.md)
 - [配置中心设计：Nacos Config](docs/configuration.md)
+- [异步消息设计：RabbitMQ](docs/messaging.md)
 
 ## 历史版本说明
 
@@ -329,4 +338,6 @@ Week09 的 `auth-test.sh` 覆盖 13 项：公开健康检查、未登录 401、r
 - **访问 8081/8082/8083 失败**：这是预期行为，Week09 起下游端口不对外发布，请通过 8080 访问。
 - **配置不生效**：先执行 `bash scripts/init-config.sh`，再确认 `APP_ENV`/`NACOS_CONFIG_GROUP` 与 Data ID 的 dev/test 后缀一致。
 - **动态刷新不生效**：确认接口所在 Bean 使用 `@RefreshScope`，并查看 `config-test.sh` 输出。
+- **异步销量不变化**：检查 RabbitMQ 是否 healthy，以及 `docker compose logs product-service | grep OrderCreated`。
+- **RabbitMQ 登录失败**：检查 `.env` 的 `RABBITMQ_USER` / `RABBITMQ_PASSWORD`，管理界面默认 `grocery / grocery`。
 - **端口被占用**：8080、18080、8848、9848 中任一端口冲突都会导致启动失败。

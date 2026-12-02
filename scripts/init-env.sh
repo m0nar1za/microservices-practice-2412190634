@@ -13,6 +13,7 @@ DB_PASSWORD="$(openssl rand -hex 16)"
 NACOS_TOKEN="$(openssl rand -base64 32)"
 NACOS_IDENTITY_VALUE="$(openssl rand -hex 16)"
 JWT_SECRET="$(openssl rand -base64 32)"
+RABBITMQ_PASSWORD="$(openssl rand -hex 16)"
 
 cat > .env <<EOFX
 MYSQL_ROOT_PASSWORD=$DB_PASSWORD
@@ -27,6 +28,9 @@ NACOS_PASSWORD=nacos
 
 JWT_SECRET=$JWT_SECRET
 JWT_ISSUER=grocery-auth
+
+RABBITMQ_USER=grocery
+RABBITMQ_PASSWORD=$RABBITMQ_PASSWORD
 
 EOFX
 

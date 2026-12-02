@@ -2,26 +2,35 @@ package com.zjgsu.ghy.service;
 
 import com.zjgsu.ghy.client.ProductClient;
 import com.zjgsu.ghy.dto.ProductDeductResponse;
+import com.zjgsu.ghy.event.OrderCreatedEvent;
 import com.zjgsu.ghy.exception.InsufficientStockException;
 import com.zjgsu.ghy.exception.ProductNotFoundException;
 import com.zjgsu.ghy.exception.ProductServiceUnavailableException;
 import com.zjgsu.ghy.model.Order;
 import com.zjgsu.ghy.repository.OrderRepository;
 import feign.FeignException;
+import org.springframework.context.ApplicationEventPublisher;
 import org.springframework.http.HttpStatus;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 import org.springframework.web.server.ResponseStatusException;
+
+import java.time.Instant;
+import java.util.UUID;
 
 @Service
 public class OrderService {
 
     private final OrderRepository repository;
     private final ProductClient productClient;
+    private final ApplicationEventPublisher eventPublisher;
 
-    public OrderService(OrderRepository repository, ProductClient productClient) {
+    public OrderService(OrderRepository repository,
+                        ProductClient productClient,
+                        ApplicationEventPublisher eventPublisher) {
         this.repository = repository;
         this.productClient = productClient;
+        this.eventPublisher = eventPublisher;
     }
 
     @Transactional
@@ -50,6 +59,20 @@ public class OrderService {
                     "Product service unavailable");
         }
 
-        return repository.save(order);
+        Order saved = repository.save(order);
+
+        // 发布领域事件；OrderEventPublisher 在事务提交后才会真正发送到 RabbitMQ，
+        // 避免消费者读到尚未提交的订单。
+        eventPublisher.publishEvent(new OrderCreatedEvent(
+                UUID.randomUUID().toString(),
+                "ORDER_CREATED",
+                saved.getId(),
+                saved.getUserId(),
+                saved.getProductId(),
+                saved.getQuantity(),
+                Instant.now().toString()
+        ));
+
+        return saved;
     }
 }
