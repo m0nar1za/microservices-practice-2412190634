@@ -7,7 +7,7 @@
 
 ## 项目简介
 
-本项目是一个面向城市社区的线上生鲜团购平台，连接供应商、团长与社区居民，覆盖商品浏览、下单、库存扣减、订单生成等核心链路。当前版本按微服务架构组织：用户、商品、订单三个独立服务，各自拥有独立数据库，通过 Nacos 完成服务注册与发现；Week09 新增 `gateway-service` 统一入口和 JWT 认证授权；Week10 接入 Nacos Config，集中管理 dev/test 非敏感配置并支持动态刷新；Week11 接入 RabbitMQ，用 OrderCreated 事件异步累计商品销量。
+本项目是一个面向城市社区的线上生鲜团购平台，连接供应商、团长与社区居民，覆盖商品浏览、下单、库存扣减、订单生成等核心链路。当前版本按微服务架构组织：用户、商品、订单三个独立服务，各自拥有独立数据库，通过 Nacos 完成服务注册与发现；Week09 新增 `gateway-service` 统一入口和 JWT 认证授权；Week10 接入 Nacos Config，集中管理 dev/test 非敏感配置并支持动态刷新；Week11 接入 RabbitMQ，用 OrderCreated 事件异步累计商品销量；Week12 将 order-service 扩容到两个实例，验证网关分发、共享数据库和停实例/缩容。
 
 ## 测试账号与角色
 
@@ -34,7 +34,7 @@
 | gateway-service | 8080（唯一宿主机入口） | — | 统一入口、路由、JWT 鉴权 |
 | user-service | 8081（仅容器网络） | user_db | 用户、角色、登录签发 JWT |
 | product-service | 8082（仅容器网络，两个实例） | product_db | 商品与库存 |
-| order-service | 8083（仅容器网络） | order_db | 订单创建与跨服务编排 |
+| order-service / order-service-2 | 8083（两个实例，仅容器网络） | order_db | 订单创建、查询与跨服务编排 |
 | Nacos | 18080（控制台）/ 8848（API）/ 9848（gRPC） | — | 注册中心 |
 
 ```mermaid
@@ -90,7 +90,8 @@ graph TD
 │   ├── config-test.sh        # 读取/动态刷新/恢复配置
 │   ├── smoke-test.sh         # 冒烟验证
 │   ├── auth-test.sh          # Week09 认证与鉴权测试
-│   └── message-test.sh       # Week11 异步消息测试
+│   ├── message-test.sh       # Week11 异步消息测试
+│   └── scaling-test.sh       # Week12 扩容与缩容验证
 ├── compose.yaml
 └── README.md
 ```
@@ -259,6 +260,9 @@ curl -i -X POST http://localhost:8080/api/orders \
 ## 测试
 
 ```bash
+# Week12 扩容：单实例 → 双实例 → 停原实例 → 缩容
+bash scripts/scaling-test.sh
+
 # Week11 异步消息：下单 → RabbitMQ → 商品销量
 bash scripts/message-test.sh
 
@@ -296,6 +300,8 @@ Week09 的 `auth-test.sh` 覆盖 13 项：公开健康检查、未登录 401、r
 | 配置动态刷新（@RefreshScope） | 已完成 |
 | RabbitMQ 领域事件、生产/消费 | 已完成 |
 | 异步销量统计与 eventId 幂等 | 已完成 |
+| order-service 双实例、网关轮询 | 已完成 |
+| 停实例/缩容后共享数据读写 | 已完成 |
 | 分布式事务/最终一致性 | 未实现 |
 | 支付、核销、消息通知 | 未实现 |
 | 监控/链路追踪 | 未实现 |
@@ -315,6 +321,7 @@ Week09 的 `auth-test.sh` 覆盖 13 项：公开健康检查、未登录 401、r
 - [Week 09：API 网关与认证授权](docs/homework/week-09/index.md)
 - [Week 10：Nacos 配置管理](docs/homework/week-10/index.md)
 - [Week 11：异步消息](docs/homework/week-11/index.md)
+- [Week 12：应用扩容与验证](docs/homework/week-12/index.md)
 
 设计文档：
 
@@ -340,4 +347,5 @@ Week09 的 `auth-test.sh` 覆盖 13 项：公开健康检查、未登录 401、r
 - **动态刷新不生效**：确认接口所在 Bean 使用 `@RefreshScope`，并查看 `config-test.sh` 输出。
 - **异步销量不变化**：检查 RabbitMQ 是否 healthy，以及 `docker compose logs product-service | grep OrderCreated`。
 - **RabbitMQ 登录失败**：检查 `.env` 的 `RABBITMQ_USER` / `RABBITMQ_PASSWORD`，管理界面默认 `grocery / grocery`。
+- **扩容后只有 1 个订单实例**：确认 `order-service-2` 已启动，且两个实例的 `INSTANCE_ID` 不同；等待 Nacos 注册刷新后再验证。
 - **端口被占用**：8080、18080、8848、9848 中任一端口冲突都会导致启动失败。

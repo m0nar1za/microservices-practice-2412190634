@@ -21,6 +21,12 @@ public class Order {
     @Transient
     private String productInstanceId;
 
+    /**
+     * 不落库，只用于标识本次写入由哪个 order-service 实例处理。
+     */
+    @Transient
+    private String orderInstanceId;
+
     public Long getId() { return id; }
     public void setId(Long id) { this.id = id; }
     public Long getUserId() { return userId; }
@@ -31,4 +37,6 @@ public class Order {
     public void setQuantity(Integer quantity) { this.quantity = quantity; }
     public String getProductInstanceId() { return productInstanceId; }
     public void setProductInstanceId(String productInstanceId) { this.productInstanceId = productInstanceId; }
+    public String getOrderInstanceId() { return orderInstanceId; }
+    public void setOrderInstanceId(String orderInstanceId) { this.orderInstanceId = orderInstanceId; }
 }

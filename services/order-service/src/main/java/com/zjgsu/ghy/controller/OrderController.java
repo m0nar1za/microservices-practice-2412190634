@@ -2,16 +2,22 @@ package com.zjgsu.ghy.controller;
 
 import com.zjgsu.ghy.model.Order;
 import com.zjgsu.ghy.service.OrderService;
+import org.springframework.beans.factory.annotation.Value;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
 import org.springframework.web.bind.annotation.*;
 import org.springframework.web.server.ResponseStatusException;
+
+import java.util.Map;
 
 @RestController
 @RequestMapping("/api/orders")
 public class OrderController {
 
     private final OrderService service;
+
+    @Value("${INSTANCE_ID:order-local}")
+    private String instanceId;
 
     public OrderController(OrderService service) {
         this.service = service;
@@ -22,11 +28,19 @@ public class OrderController {
         try {
             return ResponseEntity.status(HttpStatus.CREATED).body(service.createOrder(order));
         } catch (ResponseStatusException e) {
-            // 404 / 409 / 503 由 Service 抛出，这里原样透传
             return ResponseEntity.status(e.getStatusCode()).body(e.getReason());
         } catch (RuntimeException e) {
-            // 未预期的本地异常
             return ResponseEntity.status(HttpStatus.INTERNAL_SERVER_ERROR).body(e.getMessage());
         }
+    }
+
+    @GetMapping("/instance")
+    public Map<String, String> instance() {
+        return Map.of("instanceId", instanceId);
+    }
+
+    @GetMapping("/{id}")
+    public Order get(@PathVariable Long id) {
+        return service.getOrder(id);
     }
 }

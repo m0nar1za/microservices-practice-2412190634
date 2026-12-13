@@ -9,6 +9,7 @@ import com.zjgsu.ghy.exception.ProductServiceUnavailableException;
 import com.zjgsu.ghy.model.Order;
 import com.zjgsu.ghy.repository.OrderRepository;
 import feign.FeignException;
+import org.springframework.beans.factory.annotation.Value;
 import org.springframework.context.ApplicationEventPublisher;
 import org.springframework.http.HttpStatus;
 import org.springframework.stereotype.Service;
@@ -24,6 +25,9 @@ public class OrderService {
     private final OrderRepository repository;
     private final ProductClient productClient;
     private final ApplicationEventPublisher eventPublisher;
+
+    @Value("${INSTANCE_ID:order-local}")
+    private String instanceId = "order-local";
 
     public OrderService(OrderRepository repository,
                         ProductClient productClient,
@@ -41,10 +45,8 @@ public class OrderService {
         }
 
         try {
-            // OpenFeign 按服务名调用；LoadBalancer 在多个 product-service 实例间选择
             ProductDeductResponse response = productClient.deduct(
                     order.getProductId(), order.getQuantity());
-            // 记录本次实际命中的商品服务实例，便于验证负载均衡
             order.setProductInstanceId(response.getInstanceId());
         } catch (ProductNotFoundException e) {
             throw new ResponseStatusException(HttpStatus.NOT_FOUND, "Product not found");
@@ -54,15 +56,13 @@ public class OrderService {
             throw new ResponseStatusException(HttpStatus.SERVICE_UNAVAILABLE,
                     "Product service unavailable");
         } catch (FeignException e) {
-            // 连接失败、超时、未分类的远程错误
             throw new ResponseStatusException(HttpStatus.SERVICE_UNAVAILABLE,
                     "Product service unavailable");
         }
 
+        order.setOrderInstanceId(instanceId);
         Order saved = repository.save(order);
 
-        // 发布领域事件；OrderEventPublisher 在事务提交后才会真正发送到 RabbitMQ，
-        // 避免消费者读到尚未提交的订单。
         eventPublisher.publishEvent(new OrderCreatedEvent(
                 UUID.randomUUID().toString(),
                 "ORDER_CREATED",
@@ -74,5 +74,10 @@ public class OrderService {
         ));
 
         return saved;
+    }
+
+    public Order getOrder(Long id) {
+        return repository.findById(id)
+                .orElseThrow(() -> new ResponseStatusException(HttpStatus.NOT_FOUND, "order not found"));
     }
 }
