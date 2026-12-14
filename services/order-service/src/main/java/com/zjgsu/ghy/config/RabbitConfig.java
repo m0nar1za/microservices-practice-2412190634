@@ -17,6 +17,10 @@ public class RabbitConfig {
     public static final String QUEUE = "grocery.order.created.queue";
     public static final String ROUTING_KEY = "order.created";
 
+    public static final String PAYMENT_EXCHANGE = "grocery.payment.events";
+    public static final String PAYMENT_QUEUE = "grocery.payment.succeeded.queue";
+    public static final String PAYMENT_ROUTING_KEY = "payment.succeeded";
+
     @Bean
     public TopicExchange orderExchange() {
         return new TopicExchange(EXCHANGE, true, false);
@@ -30,6 +34,21 @@ public class RabbitConfig {
     @Bean
     public Binding orderCreatedBinding(Queue orderCreatedQueue, TopicExchange orderExchange) {
         return BindingBuilder.bind(orderCreatedQueue).to(orderExchange).with(ROUTING_KEY);
+    }
+
+    @Bean
+    public TopicExchange paymentExchange() {
+        return new TopicExchange(PAYMENT_EXCHANGE, true, false);
+    }
+
+    @Bean
+    public Queue paymentSucceededQueue() {
+        return QueueBuilder.durable(PAYMENT_QUEUE).build();
+    }
+
+    @Bean
+    public Binding paymentSucceededBinding(Queue paymentSucceededQueue, TopicExchange paymentExchange) {
+        return BindingBuilder.bind(paymentSucceededQueue).to(paymentExchange).with(PAYMENT_ROUTING_KEY);
     }
 
     @Bean

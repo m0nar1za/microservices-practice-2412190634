@@ -141,14 +141,30 @@ Content-Type: application/json
 
 通知由 `notification-service` 消费 `OrderCreated` 事件后生成；网关会写入可信的 `X-User-Id`，通知服务只允许当前用户读取自己的通知。
 
-## 6. 运维接口
+## 6. 支付
+
+| 方法 | 路径 | 权限 | 说明 |
+|---|---|---|---|
+| POST | `/api/payments` | 登录 | 创建支付单 |
+| POST | `/api/payments/{id}/pay` | 登录 | 支付成功，发布 PaymentSucceeded |
+| GET | `/api/payments/order/{orderId}` | 登录 | 按订单查询支付记录 |
+
+创建支付：
+
+```json
+{"orderId":86,"userId":1,"amount":25.0}
+```
+
+支付成功后，`payment-service` 发布 `PaymentSucceeded` 事件，`order-service` 消费后把订单状态从 `CREATED` 更新为 `PAID`。
+
+## 7. 运维接口
 
 | 方法 | 路径 | 说明 |
 |---|---|---|
 | GET | `/api/health` | 网关公开健康检查 |
 | GET | `/actuator/health` | 网关 Actuator |
 
-## 7. 服务与端口
+## 8. 服务与端口
 
 | 服务 | 端口 | 数据库 |
 |---|---|---|
@@ -157,5 +173,6 @@ Content-Type: application/json
 | product-service | 8082（2 实例） | product_db |
 | order-service | 8083（1–2 实例） | order_db |
 | notification-service | 8084 | notification_db |
+| payment-service | 8085 | payment_db |
 | Nacos | 8848 / 18080 | — |
 | RabbitMQ | 5672 / 15672 | — |

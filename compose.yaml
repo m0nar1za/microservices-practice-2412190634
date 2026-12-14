@@ -39,6 +39,42 @@ services:
     networks:
       - grocery-net
 
+  zipkin:
+    image: openzipkin/zipkin:3.4
+    restart: unless-stopped
+    ports:
+      - "127.0.0.1:9411:9411"
+    networks:
+      - grocery-net
+
+  prometheus:
+    image: prom/prometheus:v2.55.1
+    restart: unless-stopped
+    ports:
+      - "127.0.0.1:9090:9090"
+    volumes:
+      - ./observability/prometheus.yml:/etc/prometheus/prometheus.yml:ro
+    command:
+      - --config.file=/etc/prometheus/prometheus.yml
+    networks:
+      - grocery-net
+
+  grafana:
+    image: grafana/grafana:11.3.0
+    restart: unless-stopped
+    ports:
+      - "127.0.0.1:3000:3000"
+    environment:
+      GF_SECURITY_ADMIN_USER: admin
+      GF_SECURITY_ADMIN_PASSWORD: ${GRAFANA_PASSWORD:-admin}
+    volumes:
+      - grafana-data:/var/lib/grafana
+      - ./observability/grafana/provisioning:/etc/grafana/provisioning:ro
+    depends_on:
+      - prometheus
+    networks:
+      - grocery-net
+
   user-db:
     image: mysql:8.4.11
     environment:
@@ -88,6 +124,20 @@ services:
       MYSQL_DATABASE: notification_db
     volumes:
       - notification-data:/var/lib/mysql
+    networks:
+      - grocery-net
+    healthcheck:
+      test: ["CMD-SHELL", "mysqladmin ping -h localhost -uroot -p$$MYSQL_ROOT_PASSWORD"]
+      interval: 5s
+      retries: 20
+
+  payment-db:
+    image: mysql:8.4.11
+    environment:
+      MYSQL_ROOT_PASSWORD: ${MYSQL_ROOT_PASSWORD}
+      MYSQL_DATABASE: payment_db
+    volumes:
+      - payment-data:/var/lib/mysql
     networks:
       - grocery-net
     healthcheck:
@@ -268,6 +318,34 @@ services:
     networks:
       - grocery-net
 
+  payment-service:
+    build: ./services/payment-service
+    restart: unless-stopped
+    expose:
+      - "8085"
+    environment:
+      DB_URL: jdbc:mysql://payment-db:3306/payment_db
+      DB_USER: root
+      DB_PASSWORD: ${MYSQL_ROOT_PASSWORD}
+      NACOS_SERVER_ADDR: nacos:8848
+      NACOS_USERNAME: nacos
+      NACOS_PASSWORD: ${NACOS_PASSWORD}
+      APP_ENV: ${APP_ENV:-dev}
+      NACOS_CONFIG_GROUP: ${NACOS_CONFIG_GROUP:-GROCERY_DEV}
+      RABBITMQ_HOST: rabbitmq
+      RABBITMQ_PORT: 5672
+      RABBITMQ_USERNAME: ${RABBITMQ_USER:-grocery}
+      RABBITMQ_PASSWORD: ${RABBITMQ_PASSWORD:-grocery}
+    depends_on:
+      payment-db:
+        condition: service_healthy
+      nacos:
+        condition: service_started
+      rabbitmq:
+        condition: service_healthy
+    networks:
+      - grocery-net
+
   gateway-service:
     build: ./services/gateway-service
     restart: unless-stopped
@@ -298,6 +376,8 @@ services:
         condition: service_started
       notification-service:
         condition: service_started
+      payment-service:
+        condition: service_started
     networks:
       - grocery-net
 
@@ -308,6 +388,8 @@ volumes:
   order-data:
   rabbitmq-data:
   notification-data:
+  payment-data:
+  grafana-data:
 
 networks:
   grocery-net:
