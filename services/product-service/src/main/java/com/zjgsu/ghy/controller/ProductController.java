@@ -7,6 +7,7 @@ import org.springframework.beans.factory.annotation.Value;
 import org.springframework.http.ResponseEntity;
 import org.springframework.web.bind.annotation.*;
 
+import java.util.List;
 import java.util.Map;
 
 @RestController
@@ -27,9 +28,11 @@ public class ProductController {
         return repository.save(product);
     }
 
-    /**
-     * 供冒烟/负载均衡脚本直接确认当前实例身份。
-     */
+    @GetMapping
+    public List<Product> list() {
+        return repository.findAll();
+    }
+
     @GetMapping("/instance")
     public Map<String, String> instance() {
         return Map.of("instanceId", instanceId);
@@ -54,6 +57,6 @@ public class ProductController {
         }
         product.setStock(product.getStock() - quantity);
         repository.save(product);
-        return ResponseEntity.ok(new ProductDeductResponse(instanceId, product.getStock()));
+        return ResponseEntity.ok(new ProductDeductResponse(instanceId, product.getStock(), product.getPrice()));
     }
 }

@@ -1,6 +1,6 @@
 package com.zjgsu.ghy.service;
 
-import com.zjgsu.ghy.client.ProductClient;
+import com.zjgsu.ghy.client.ProductGateway;
 import com.zjgsu.ghy.dto.ProductDeductResponse;
 import com.zjgsu.ghy.event.OrderCreatedEvent;
 import com.zjgsu.ghy.exception.InsufficientStockException;
@@ -8,9 +8,7 @@ import com.zjgsu.ghy.exception.ProductNotFoundException;
 import com.zjgsu.ghy.exception.ProductServiceUnavailableException;
 import com.zjgsu.ghy.model.Order;
 import com.zjgsu.ghy.repository.OrderRepository;
-import feign.FeignException;
 import org.springframework.beans.factory.annotation.Value;
-import org.springframework.context.ApplicationEventPublisher;
 import org.springframework.http.HttpStatus;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
@@ -23,18 +21,18 @@ import java.util.UUID;
 public class OrderService {
 
     private final OrderRepository repository;
-    private final ProductClient productClient;
-    private final ApplicationEventPublisher eventPublisher;
+    private final ProductGateway productGateway;
+    private final OutboxService outboxService;
 
     @Value("${INSTANCE_ID:order-local}")
     private String instanceId = "order-local";
 
     public OrderService(OrderRepository repository,
-                        ProductClient productClient,
-                        ApplicationEventPublisher eventPublisher) {
+                        ProductGateway productGateway,
+                        OutboxService outboxService) {
         this.repository = repository;
-        this.productClient = productClient;
-        this.eventPublisher = eventPublisher;
+        this.productGateway = productGateway;
+        this.outboxService = outboxService;
     }
 
     @Transactional
@@ -45,9 +43,11 @@ public class OrderService {
         }
 
         try {
-            ProductDeductResponse response = productClient.deduct(
+            ProductDeductResponse response = productGateway.deduct(
                     order.getProductId(), order.getQuantity());
-            order.setProductInstanceId(response.getInstanceId());
+            order.setProductInstanceId(response.instanceId());
+            order.setUnitPrice(response.price());
+            order.setTotalAmount(response.price() == null ? 0.0 : response.price() * order.getQuantity());
         } catch (ProductNotFoundException e) {
             throw new ResponseStatusException(HttpStatus.NOT_FOUND, "Product not found");
         } catch (InsufficientStockException e) {
@@ -55,15 +55,14 @@ public class OrderService {
         } catch (ProductServiceUnavailableException e) {
             throw new ResponseStatusException(HttpStatus.SERVICE_UNAVAILABLE,
                     "Product service unavailable");
-        } catch (FeignException e) {
-            throw new ResponseStatusException(HttpStatus.SERVICE_UNAVAILABLE,
-                    "Product service unavailable");
         }
 
+        order.setStatus("CREATED");
+        order.setCreatedAt(Instant.now().toString());
         order.setOrderInstanceId(instanceId);
         Order saved = repository.save(order);
 
-        eventPublisher.publishEvent(new OrderCreatedEvent(
+        outboxService.record(new OrderCreatedEvent(
                 UUID.randomUUID().toString(),
                 "ORDER_CREATED",
                 saved.getId(),

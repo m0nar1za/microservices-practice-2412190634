@@ -1,6 +1,6 @@
 package com.zjgsu.ghy.service;
 
-import com.zjgsu.ghy.client.ProductClient;
+import com.zjgsu.ghy.client.ProductGateway;
 import com.zjgsu.ghy.dto.ProductDeductResponse;
 import com.zjgsu.ghy.event.OrderCreatedEvent;
 import com.zjgsu.ghy.exception.InsufficientStockException;
@@ -13,7 +13,6 @@ import org.junit.jupiter.api.extension.ExtendWith;
 import org.mockito.InjectMocks;
 import org.mockito.Mock;
 import org.mockito.junit.jupiter.MockitoExtension;
-import org.springframework.context.ApplicationEventPublisher;
 import org.springframework.web.server.ResponseStatusException;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
@@ -30,18 +29,18 @@ class OrderServiceTest {
     private OrderRepository repository;
 
     @Mock
-    private ProductClient productClient;
+    private ProductGateway productGateway;
 
     @Mock
-    private ApplicationEventPublisher eventPublisher;
+    private OutboxService outboxService;
 
     @InjectMocks
     private OrderService orderService;
 
     @Test
     void createOrderSuccess() {
-        when(productClient.deduct(1L, 2))
-                .thenReturn(new ProductDeductResponse("product-1", 48));
+        when(productGateway.deduct(1L, 2))
+                .thenReturn(new ProductDeductResponse("product-1", 48, 8.5));
         when(repository.save(any(Order.class))).thenAnswer(invocation -> {
             Order saved = invocation.getArgument(0);
             saved.setId(10L);
@@ -52,13 +51,15 @@ class OrderServiceTest {
 
         assertEquals(10L, result.getId());
         assertEquals("product-1", result.getProductInstanceId());
+        assertEquals(17.0, result.getTotalAmount());
+        assertEquals("CREATED", result.getStatus());
         verify(repository).save(any(Order.class));
-        verify(eventPublisher).publishEvent(any(OrderCreatedEvent.class));
+        verify(outboxService).record(any(OrderCreatedEvent.class));
     }
 
     @Test
     void createOrderWhenProductNotFound() {
-        when(productClient.deduct(1L, 2))
+        when(productGateway.deduct(1L, 2))
                 .thenThrow(new ProductNotFoundException("Product not found"));
 
         ResponseStatusException exception = assertThrows(ResponseStatusException.class,
@@ -66,12 +67,12 @@ class OrderServiceTest {
 
         assertEquals(404, exception.getStatusCode().value());
         verify(repository, never()).save(any(Order.class));
-        verify(eventPublisher, never()).publishEvent(any());
+        verify(outboxService, never()).record(any());
     }
 
     @Test
     void createOrderWhenStockInsufficient() {
-        when(productClient.deduct(1L, 2))
+        when(productGateway.deduct(1L, 2))
                 .thenThrow(new InsufficientStockException("Insufficient stock"));
 
         ResponseStatusException exception = assertThrows(ResponseStatusException.class,
@@ -79,12 +80,12 @@ class OrderServiceTest {
 
         assertEquals(409, exception.getStatusCode().value());
         verify(repository, never()).save(any(Order.class));
-        verify(eventPublisher, never()).publishEvent(any());
+        verify(outboxService, never()).record(any());
     }
 
     @Test
     void createOrderWhenProductServiceUnavailable() {
-        when(productClient.deduct(1L, 2))
+        when(productGateway.deduct(1L, 2))
                 .thenThrow(new ProductServiceUnavailableException("Product service error"));
 
         ResponseStatusException exception = assertThrows(ResponseStatusException.class,
@@ -92,7 +93,7 @@ class OrderServiceTest {
 
         assertEquals(503, exception.getStatusCode().value());
         verify(repository, never()).save(any(Order.class));
-        verify(eventPublisher, never()).publishEvent(any());
+        verify(outboxService, never()).record(any());
     }
 
     private Order order(Long productId, Integer quantity) {

@@ -7,7 +7,7 @@
 
 ## 项目简介
 
-本项目是一个面向城市社区的线上生鲜团购平台，连接供应商、团长与社区居民，覆盖商品浏览、下单、库存扣减、订单生成等核心链路。当前版本按微服务架构组织：用户、商品、订单三个独立服务，各自拥有独立数据库，通过 Nacos 完成服务注册与发现；Week09 新增 `gateway-service` 统一入口和 JWT 认证授权；Week10 接入 Nacos Config，集中管理 dev/test 非敏感配置并支持动态刷新；Week11 接入 RabbitMQ，用 OrderCreated 事件异步累计商品销量；Week12 将 order-service 扩容到两个实例，验证网关分发、共享数据库和停实例/缩容。
+本项目是一个面向城市社区的线上生鲜团购平台，连接供应商、团长与社区居民，覆盖商品浏览、下单、库存扣减、订单生成等核心链路。当前版本按微服务架构组织：用户、商品、订单、通知四个业务服务，各自拥有独立数据库，通过 Nacos 完成服务注册与发现；Week09 新增 `gateway-service` 统一入口和 JWT 认证授权；Week10 接入 Nacos Config，集中管理 dev/test 非敏感配置并支持动态刷新；Week11 接入 RabbitMQ，用 OrderCreated 事件异步累计商品销量；Week12 将 order-service 扩容到两个实例，验证网关分发、共享数据库和停实例/缩容；Week13 新增 notification-service，补订单金额/状态、Resilience4j 熔断和 Outbox。
 
 ## 测试账号与角色
 
@@ -34,7 +34,8 @@
 | gateway-service | 8080（唯一宿主机入口） | — | 统一入口、路由、JWT 鉴权 |
 | user-service | 8081（仅容器网络） | user_db | 用户、角色、登录签发 JWT |
 | product-service | 8082（仅容器网络，两个实例） | product_db | 商品与库存 |
-| order-service / order-service-2 | 8083（两个实例，仅容器网络） | order_db | 订单创建、查询与跨服务编排 |
+| order-service / order-service-2 | 8083（1–2 个实例，仅容器网络） | order_db | 订单创建、查询、金额快照与事件 Outbox |
+| notification-service | 8084（仅容器网络） | notification_db | 消费订单事件、站内通知与已读 |
 | Nacos | 18080（控制台）/ 8848（API）/ 9848（gRPC） | — | 注册中心 |
 
 ```mermaid
@@ -43,12 +44,14 @@ graph TD
     Gateway -->|/api/auth, /api/users| User[user-service :8081]
     Gateway -->|/api/products| Product[product-service :8082]
     Gateway -->|/api/orders| Order[order-service :8083]
+    Gateway -->|/api/notifications| Notification[notification-service :8084]
 
     Order -->|OpenFeign + LoadBalancer| Product
 
     User --> UserDB[(user_db)]
     Product --> ProductDB[(product_db)]
     Order --> OrderDB[(order_db)]
+    Notification --> NotificationDB[(notification_db)]
 
     Gateway -.注册/心跳.-> Nacos[Nacos :8848]
     User -.注册/心跳.-> Nacos
@@ -82,7 +85,8 @@ graph TD
 │   ├── gateway-service/      # 8080，统一入口、路由、JWT 鉴权
 │   ├── user-service/         # 8081，user_db，登录签发 JWT
 │   ├── product-service/      # 8082，product_db，两个实例
-│   └── order-service/        # 8083，order_db
+│   ├── order-service/        # 8083，order_db，支持 2 实例
+│   └── notification-service/ # 8084，notification_db，消费订单事件
 ├── docs/                     # 每周作业记录与设计文档
 ├── scripts/
 │   ├── init-env.sh           # 生成 .env
@@ -91,6 +95,7 @@ graph TD
 │   ├── smoke-test.sh         # 冒烟验证
 │   ├── auth-test.sh          # Week09 认证与鉴权测试
 │   ├── message-test.sh       # Week11 异步消息测试
+│   ├── notification-test.sh  # Week13 通知服务测试
 │   └── scaling-test.sh       # Week12 扩容与缩容验证
 ├── compose.yaml
 └── README.md
@@ -260,6 +265,9 @@ curl -i -X POST http://localhost:8080/api/orders \
 ## 测试
 
 ```bash
+# Week13 通知：查询通知并标记已读
+bash scripts/notification-test.sh
+
 # Week12 扩容：单实例 → 双实例 → 停原实例 → 缩容
 bash scripts/scaling-test.sh
 
@@ -302,6 +310,11 @@ Week09 的 `auth-test.sh` 覆盖 13 项：公开健康检查、未登录 401、r
 | 异步销量统计与 eventId 幂等 | 已完成 |
 | order-service 双实例、网关轮询 | 已完成 |
 | 停实例/缩容后共享数据读写 | 已完成 |
+| notification-service 业务服务 | 已完成 |
+| 订单状态、单价、总金额、创建时间 | 已完成 |
+| Resilience4j 熔断与 fallback | 已完成 |
+| Outbox 本地消息表与定时发布 | 已完成 |
+| API 文档（docs/api.md） | 已完成 |
 | 分布式事务/最终一致性 | 未实现 |
 | 支付、核销、消息通知 | 未实现 |
 | 监控/链路追踪 | 未实现 |
@@ -331,6 +344,7 @@ Week09 的 `auth-test.sh` 覆盖 13 项：公开健康检查、未登录 401、r
 - [安全设计：API Gateway 与 JWT](docs/security.md)
 - [配置中心设计：Nacos Config](docs/configuration.md)
 - [异步消息设计：RabbitMQ](docs/messaging.md)
+- [API 文档](docs/api.md)
 
 ## 历史版本说明
 

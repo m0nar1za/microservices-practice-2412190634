@@ -19,6 +19,8 @@ public class GatewayRoutes {
                         .uri("lb://product-service"))
                 .route("order-service", r -> r.path("/api/orders/**")
                         .uri("lb://order-service"))
+                .route("notification-service", r -> r.path("/api/notifications/**")
+                        .uri("lb://notification-service"))
                 .build();
     }
 }
