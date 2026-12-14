@@ -104,6 +104,8 @@ graph TD
 │   ├── message-test.sh       # Week11 异步消息测试
 │   ├── notification-test.sh  # Week13 通知服务测试
 │   ├── payment-test.sh       # 支付与订单状态联动测试
+│   ├── priority3-test.sh     # 第三优先级业务测试
+│   ├── timeout-test.sh       # 超时关单测试
 │   ├── scaling-test.sh       # Week12 扩容与缩容验证
 │   └── observability/        # Prometheus/Grafana/Zipkin 配置
 ├── compose.yaml
@@ -327,9 +329,14 @@ Week09 的 `auth-test.sh` 覆盖 13 项：公开健康检查、未登录 401、r
 | payment-service 支付业务 | 已完成 |
 | Prometheus/Grafana/Zipkin 接入 | 已完成配置 |
 | GitHub Actions CI | 已完成配置 |
-| 分布式事务/最终一致性 | 未实现 |
-| 支付、核销、消息通知 | 未实现 |
-| 监控/链路追踪 | 未实现 |
+| 商品分类、关键词搜索 | 已完成 |
+| 购物车 | 已完成 |
+| 取消订单、超时关单、库存回补 | 已完成 |
+| 支付后自提核销 | 已完成 |
+| 用户收货地址 | 已完成 |
+| 分布式事务/最终一致性 | Outbox 已实现，Saga/退款未实现 |
+| 支付、核销、消息通知 | 已完成 |
+| 监控/链路追踪 | 已接入 Prometheus/Grafana/Zipkin |
 
 > 当前课程演示中数据库使用 root 账号；生产环境应为每个库创建独立账号并遵循最小权限。
 

@@ -23,6 +23,8 @@ public class GatewayRoutes {
                         .uri("lb://notification-service"))
                 .route("payment-service", r -> r.path("/api/payments/**")
                         .uri("lb://payment-service"))
+                .route("cart-service", r -> r.path("/api/cart/**")
+                        .uri("lb://order-service"))
                 .build();
     }
 }

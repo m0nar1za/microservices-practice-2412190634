@@ -78,6 +78,9 @@ public class JwtAuthFilter implements GlobalFilter, Ordered {
 
     private boolean needsAdmin(String path, String method) {
         boolean write = !"GET".equalsIgnoreCase(method);
+        if (path.matches("^/api/users/\\d+/addresses(?:/\\d+)?$")) {
+            return false;
+        }
         return write && (path.startsWith("/api/users") || path.startsWith("/api/products"));
     }
 

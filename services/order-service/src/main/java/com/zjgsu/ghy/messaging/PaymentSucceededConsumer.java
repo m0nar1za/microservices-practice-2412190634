@@ -30,8 +30,9 @@ public class PaymentSucceededConsumer {
                     event.orderId(), event.paymentId());
             return;
         }
-        if ("PAID".equals(order.getStatus())) {
-            log.info("PaymentSucceeded ignored as duplicate: orderId={}", event.orderId());
+        if (!"CREATED".equals(order.getStatus())) {
+            log.info("PaymentSucceeded ignored because order status is {}: orderId={}",
+                    order.getStatus(), event.orderId());
             return;
         }
         order.setStatus("PAID");

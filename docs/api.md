@@ -57,16 +57,17 @@ Content-Type: application/json
 
 | 方法 | 路径 | 权限 | 说明 |
 |---|---|---|---|
-| GET | `/api/products` | 登录 | 商品列表 |
+| GET | `/api/products?category=&keyword=` | 登录 | 商品列表、分类筛选、名称模糊搜索 |
 | GET | `/api/products/{id}` | 登录 | 商品详情 |
 | POST | `/api/products` | ADMIN | 创建商品 |
 | PUT | `/api/products/{id}/deduct?quantity=2` | ADMIN | 扣减库存（订单服务内部也会调用） |
+| PUT | `/api/products/{id}/restore?quantity=2` | ADMIN | 取消订单/超时关单时回补库存 |
 | GET | `/api/products/{id}/sales` | 登录 | 商品累计销量 |
 
 创建商品：
 
 ```json
-{"name":"有机西红柿","price":8.5,"stock":50}
+{"name":"有机西红柿","price":8.5,"stock":50,"category":"蔬菜"}
 ```
 
 扣减库存响应：
@@ -82,6 +83,8 @@ Content-Type: application/json
 | POST | `/api/orders` | 登录 | 创建订单 |
 | GET | `/api/orders/{id}` | 登录 | 按 id 查询订单 |
 | GET | `/api/orders/instance` | 登录 | 当前订单实例标识 |
+| POST | `/api/orders/{id}/cancel` | 登录 | 取消 CREATED 订单并回补库存 |
+| POST | `/api/orders/{id}/pickup?pickupCode=123456` | 登录 | PAID 订单自提核销 |
 
 创建订单：
 
@@ -101,6 +104,7 @@ Content-Type: application/json
   "unitPrice": 9.9,
   "totalAmount": 19.8,
   "createdAt": "2026-12-14T07:23:49.336Z",
+  "pickupCode": "257575",
   "productInstanceId": "product-2",
   "orderInstanceId": "order-1"
 }
@@ -114,7 +118,7 @@ Content-Type: application/json
 | 401 | 未登录、Token 无效/过期 |
 | 403 | 角色不足 |
 | 404 | 商品或订单不存在 |
-| 409 | 库存不足 |
+| 409 | 库存不足、订单状态不允许取消/核销 |
 | 503 | 商品服务不可用/熔断打开 |
 
 ## 5. 通知
@@ -176,3 +180,38 @@ Content-Type: application/json
 | payment-service | 8085 | payment_db |
 | Nacos | 8848 / 18080 | — |
 | RabbitMQ | 5672 / 15672 | — |
+
+## 9. 购物车
+
+| 方法 | 路径 | 权限 | 说明 |
+|---|---|---|---|
+| POST | `/api/cart` | 登录 | 添加商品，同商品自动合并数量 |
+| GET | `/api/cart/user/{userId}` | 登录 | 查询用户购物车 |
+| PUT | `/api/cart/{id}?quantity=3` | 登录 | 修改数量 |
+| DELETE | `/api/cart/{id}` | 登录 | 删除购物车项 |
+
+```json
+{"userId":1,"productId":26,"quantity":2}
+```
+
+## 10. 用户地址
+
+| 方法 | 路径 | 权限 | 说明 |
+|---|---|---|---|
+| GET | `/api/users/{userId}/addresses` | 登录 | 地址列表 |
+| POST | `/api/users/{userId}/addresses` | 登录 | 新增地址 |
+| DELETE | `/api/users/{userId}/addresses/{id}` | 登录 | 删除地址 |
+
+```json
+{"receiver":"张三","phone":"13800000000","detail":"浙江省杭州市测试路1号","defaultAddress":true}
+```
+
+## 11. 订单状态流转
+
+```text
+CREATED --支付成功--> PAID --自提核销--> PICKED_UP
+   |
+   +--取消/超过支付时限--> CANCELLED
+```
+
+取消或超时关单会调用商品服务回补库存；定时任务默认检查 60 秒一次，默认超时时间 30 分钟（`order.timeout-seconds`）。

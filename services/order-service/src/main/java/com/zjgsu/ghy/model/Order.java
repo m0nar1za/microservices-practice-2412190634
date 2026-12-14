@@ -18,6 +18,7 @@ public class Order {
     private Double unitPrice;
     private Double totalAmount;
     private String createdAt;
+    private String pickupCode;
 
     @Transient
     private String productInstanceId;
@@ -41,6 +42,8 @@ public class Order {
     public void setTotalAmount(Double totalAmount) { this.totalAmount = totalAmount; }
     public String getCreatedAt() { return createdAt; }
     public void setCreatedAt(String createdAt) { this.createdAt = createdAt; }
+    public String getPickupCode() { return pickupCode; }
+    public void setPickupCode(String pickupCode) { this.pickupCode = pickupCode; }
     public String getProductInstanceId() { return productInstanceId; }
     public void setProductInstanceId(String productInstanceId) { this.productInstanceId = productInstanceId; }
     public String getOrderInstanceId() { return orderInstanceId; }
