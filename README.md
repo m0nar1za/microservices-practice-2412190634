@@ -7,7 +7,7 @@
 
 ## 项目简介
 
-本项目是一个面向城市社区的线上生鲜团购平台，连接供应商、团长与社区居民，覆盖商品浏览、下单、库存扣减、订单生成等核心链路。当前版本按微服务架构组织：用户、商品、订单、通知、支付五个业务服务，各自拥有独立数据库，通过 Nacos 完成服务注册与发现；Week09 新增 `gateway-service` 统一入口和 JWT 认证授权；Week10 接入 Nacos Config，集中管理 dev/test 非敏感配置并支持动态刷新；Week11 接入 RabbitMQ，用 OrderCreated 事件异步累计商品销量；Week12 将 order-service 扩容到两个实例，验证网关分发、共享数据库和停实例/缩容；Week13 新增 notification-service，补订单金额/状态、Resilience4j 熔断和 Outbox。
+本项目是一个面向城市社区的线上生鲜团购平台，连接供应商、团长与社区居民，覆盖商品浏览、下单、库存扣减、订单生成等核心链路。当前版本按微服务架构组织：用户、商品、订单、通知、支付五个业务服务，各自拥有独立数据库，通过 Nacos 完成服务注册与发现；Week09 新增 `gateway-service` 统一入口和 JWT 认证授权；Week10 接入 Nacos Config，集中管理 dev/test 非敏感配置并支持动态刷新；Week11 接入 RabbitMQ，用 OrderCreated 事件异步累计商品销量；Week12 将 order-service 扩容到两个实例，验证网关分发、共享数据库和停实例/缩容；Week13 新增 notification-service，补订单金额/状态、Resilience4j 熔断和 Outbox；后续扩展了 payment-service、商品分类搜索、购物车、取消/超时关单、自提核销、用户地址，以及 Prometheus/Grafana/Zipkin 与 GitHub Actions。
 
 ## 测试账号与角色
 
@@ -25,7 +25,7 @@
 - **供应商**：管理商品、维护库存、处理供货订单。
 - **平台管理员**：审核资质、处理售后、查看报表。
 
-> 当前代码实现了“商品 + 订单 + 库存扣减”的最小闭环，以及 Week09 的网关/JWT 认证；支付、核销、消息通知等仍为后续演进。
+> 当前代码已实现五个业务服务、Gateway/JWT、Nacos 注册与配置、RabbitMQ 异步通知与销量、Outbox、Resilience4j、支付与订单状态联动、商品分类搜索、购物车、取消/超时关单、自提核销、用户地址，以及 Prometheus/Grafana/Zipkin 与 GitHub Actions 配置。
 
 ## 系统架构
 
@@ -106,8 +106,8 @@ graph TD
 │   ├── payment-test.sh       # 支付与订单状态联动测试
 │   ├── priority3-test.sh     # 第三优先级业务测试
 │   ├── timeout-test.sh       # 超时关单测试
-│   ├── scaling-test.sh       # Week12 扩容与缩容验证
-│   └── observability/        # Prometheus/Grafana/Zipkin 配置
+│   └── scaling-test.sh       # Week12 扩容与缩容验证
+├── observability/             # Prometheus/Grafana/Zipkin 配置
 ├── compose.yaml
 └── README.md
 ```
@@ -304,13 +304,13 @@ Week09 的 `auth-test.sh` 覆盖 13 项：公开健康检查、未登录 401、r
 
 | 能力 | 状态 |
 |---|---|
-| 三服务拆分、独立数据库 | 已完成 |
+| 多服务拆分（5 个业务服务）、独立数据库 | 已完成 |
 | Nacos 注册与发现 | 已完成 |
 | 下单扣库存、404/409/503 | 已完成 |
 | OpenFeign 服务调用、连接/读取超时 | 已完成 |
 | 多实例 product-service、客户端负载均衡 | 已完成 |
 | Docker Compose 一键启动 | 已完成 |
-| API Gateway 统一入口、四条服务名路由 | 已完成 |
+| API Gateway 统一入口、多服务路由 | 已完成 |
 | 登录、JWT 签发与验签、BCrypt 密码 | 已完成 |
 | 401/403、ADMIN 角色校验、防伪造身份头 | 已完成 |
 | 下游服务不发布宿主机端口 | 已完成 |
