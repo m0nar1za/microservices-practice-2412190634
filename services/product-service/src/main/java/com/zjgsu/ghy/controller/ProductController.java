@@ -59,4 +59,18 @@ public class ProductController {
         repository.save(product);
         return ResponseEntity.ok(new ProductDeductResponse(instanceId, product.getStock(), product.getPrice()));
     }
+
+    @PutMapping("/{id}/restore")
+    public ResponseEntity<?> restoreStock(@PathVariable Long id, @RequestParam Integer quantity) {
+        if (quantity == null || quantity <= 0) {
+            return ResponseEntity.badRequest().body("quantity must be positive");
+        }
+        Product product = repository.findById(id).orElse(null);
+        if (product == null) {
+            return ResponseEntity.status(404).body("Product not found");
+        }
+        product.setStock(product.getStock() + quantity);
+        repository.save(product);
+        return ResponseEntity.ok(new ProductDeductResponse(instanceId, product.getStock(), product.getPrice()));
+    }
 }

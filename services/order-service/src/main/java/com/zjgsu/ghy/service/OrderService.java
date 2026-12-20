@@ -59,6 +59,7 @@ public class OrderService {
 
         order.setStatus("CREATED");
         order.setCreatedAt(Instant.now().toString());
+        order.setDeleted(false);
         order.setOrderInstanceId(instanceId);
         Order saved = repository.save(order);
 
@@ -75,8 +76,34 @@ public class OrderService {
         return saved;
     }
 
-    public Order getOrder(Long id) {
-        return repository.findById(id)
+    @Transactional
+    public Order cancelOrder(Long id, Long userId) {
+        Order order = repository.findByIdForUpdate(id)
                 .orElseThrow(() -> new ResponseStatusException(HttpStatus.NOT_FOUND, "order not found"));
+        if (Boolean.TRUE.equals(order.getDeleted())) {
+            throw new ResponseStatusException(HttpStatus.NOT_FOUND, "order not found");
+        }
+        if (userId != null && order.getUserId() != null && !userId.equals(order.getUserId())) {
+            throw new ResponseStatusException(HttpStatus.FORBIDDEN, "cannot cancel another user's order");
+        }
+        if (!"CREATED".equals(order.getStatus())) {
+            throw new ResponseStatusException(HttpStatus.CONFLICT,
+                    "only unpaid CREATED orders can be cancelled");
+        }
+
+        // 先回补库存，再保存取消状态；库存服务失败时本地事务不会提交。
+        productGateway.restore(order.getProductId(), order.getQuantity());
+        order.setStatus("CANCELLED");
+        order.setDeleted(true);
+        return repository.save(order);
+    }
+
+    public Order getOrder(Long id) {
+        Order order = repository.findById(id)
+                .orElseThrow(() -> new ResponseStatusException(HttpStatus.NOT_FOUND, "order not found"));
+        if (Boolean.TRUE.equals(order.getDeleted())) {
+            throw new ResponseStatusException(HttpStatus.NOT_FOUND, "order not found");
+        }
+        return order;
     }
 }

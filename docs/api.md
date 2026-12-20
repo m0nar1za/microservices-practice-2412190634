@@ -61,6 +61,7 @@ Content-Type: application/json
 | GET | `/api/products/{id}` | 登录 | 商品详情 |
 | POST | `/api/products` | ADMIN | 创建商品 |
 | PUT | `/api/products/{id}/deduct?quantity=2` | ADMIN | 扣减库存（订单服务内部也会调用） |
+| PUT | `/api/products/{id}/restore?quantity=2` | ADMIN | 取消未支付订单时回补库存 |
 | GET | `/api/products/{id}/sales` | 登录 | 商品累计销量 |
 
 创建商品：
@@ -82,6 +83,7 @@ Content-Type: application/json
 | POST | `/api/orders` | 登录 | 创建订单 |
 | GET | `/api/orders/{id}` | 登录 | 按 id 查询订单 |
 | GET | `/api/orders/instance` | 登录 | 当前订单实例标识 |
+| POST | `/api/orders/{id}/cancel` | 登录 | 取消未支付 CREATED 订单，逻辑删除并回补库存 |
 
 创建订单：
 
@@ -101,6 +103,7 @@ Content-Type: application/json
   "unitPrice": 9.9,
   "totalAmount": 19.8,
   "createdAt": "2026-12-14T07:23:49.336Z",
+  "deleted": false,
   "productInstanceId": "product-2",
   "orderInstanceId": "order-1"
 }
@@ -114,7 +117,7 @@ Content-Type: application/json
 | 401 | 未登录、Token 无效/过期 |
 | 403 | 角色不足 |
 | 404 | 商品或订单不存在 |
-| 409 | 库存不足 |
+| 409 | 库存不足或订单状态不允许取消 |
 | 503 | 商品服务不可用/熔断打开 |
 
 ## 5. 通知
@@ -176,3 +179,25 @@ Content-Type: application/json
 | payment-service | 8085 | payment_db |
 | Nacos | 8848 / 18080 | — |
 | RabbitMQ | 5672 / 15672 | — |
+
+## 订单状态与取消规则
+
+```text
+CREATED --支付成功--> PAID
+CREATED --取消未支付订单--> CANCELLED（deleted = true）
+```
+
+取消接口：
+
+```http
+POST /api/orders/{id}/cancel
+```
+
+规则：
+
+- 只有 `CREATED` 且未逻辑删除的订单可以取消
+- 取消时调用商品服务回补库存
+- 订单状态变为 `CANCELLED`，`deleted` 变为 `true`
+- 取消后 `GET /api/orders/{id}` 返回 `404`，但数据库记录仍然保留
+- 支付成功消费者只接受 `CREATED` 订单，已取消订单不会被支付事件改回 `PAID`
+- 取消和支付消费均使用订单行锁，避免并发重复处理

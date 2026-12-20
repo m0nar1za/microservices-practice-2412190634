@@ -19,6 +19,9 @@ public class Order {
     private Double totalAmount;
     private String createdAt;
 
+    @Column(name = "deleted")
+    private Boolean deleted = false;
+
     @Transient
     private String productInstanceId;
 
@@ -41,6 +44,8 @@ public class Order {
     public void setTotalAmount(Double totalAmount) { this.totalAmount = totalAmount; }
     public String getCreatedAt() { return createdAt; }
     public void setCreatedAt(String createdAt) { this.createdAt = createdAt; }
+    public Boolean getDeleted() { return deleted; }
+    public void setDeleted(Boolean deleted) { this.deleted = deleted; }
     public String getProductInstanceId() { return productInstanceId; }
     public void setProductInstanceId(String productInstanceId) { this.productInstanceId = productInstanceId; }
     public String getOrderInstanceId() { return orderInstanceId; }

@@ -15,8 +15,11 @@ import org.mockito.Mock;
 import org.mockito.junit.jupiter.MockitoExtension;
 import org.springframework.web.server.ResponseStatusException;
 
+import java.util.Optional;
+
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertThrows;
+import static org.junit.jupiter.api.Assertions.assertTrue;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.Mockito.never;
 import static org.mockito.Mockito.verify;
@@ -94,6 +97,38 @@ class OrderServiceTest {
         assertEquals(503, exception.getStatusCode().value());
         verify(repository, never()).save(any(Order.class));
         verify(outboxService, never()).record(any());
+    }
+
+    @Test
+    void cancelUnpaidOrderRestoresStockAndMarksDeleted() {
+        Order order = order(1L, 2);
+        order.setId(10L);
+        order.setStatus("CREATED");
+        order.setDeleted(false);
+        when(repository.findByIdForUpdate(10L)).thenReturn(Optional.of(order));
+        when(repository.save(any(Order.class))).thenAnswer(invocation -> invocation.getArgument(0));
+
+        Order result = orderService.cancelOrder(10L, 1L);
+
+        assertEquals("CANCELLED", result.getStatus());
+        assertTrue(result.getDeleted());
+        verify(productGateway).restore(1L, 2);
+        verify(repository).save(order);
+    }
+
+    @Test
+    void cancelPaidOrderIsRejected() {
+        Order order = order(1L, 2);
+        order.setId(10L);
+        order.setStatus("PAID");
+        order.setDeleted(false);
+        when(repository.findByIdForUpdate(10L)).thenReturn(Optional.of(order));
+
+        ResponseStatusException exception = assertThrows(ResponseStatusException.class,
+                () -> orderService.cancelOrder(10L, 1L));
+
+        assertEquals(409, exception.getStatusCode().value());
+        verify(productGateway, never()).restore(any(), any());
     }
 
     private Order order(Long productId, Integer quantity) {

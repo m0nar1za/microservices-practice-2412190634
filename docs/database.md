@@ -30,10 +30,11 @@
 |---|---|---|---|
 | user-service | user_db | users | id, username |
 | product-service | product_db | products | id, name, price, stock |
-| order-service | order_db | orders | id, user_id, product_id, quantity |
+| order-service | order_db | orders | id, user_id, product_id, quantity, status, unit_price, total_amount, created_at, deleted |
 
 ### 关系与约束
 - `orders.user_id` 逻辑引用 `user_db.users.id`，不建跨库外键。
 - `orders.product_id` 逻辑引用 `product_db.products.id`，不建跨库外键。
 - 库存校验在 product-service 的扣减接口中完成，order-service 通过 HTTP 调用。
+- 取消未支付订单时，order-service 调用 product-service 回补库存；订单行记录 `status=CANCELLED` 且 `deleted=true` 实现逻辑删除。
 - 当前课程演示使用 root 账号连接各库；生产环境应为每个库创建独立账号并遵循最小权限。

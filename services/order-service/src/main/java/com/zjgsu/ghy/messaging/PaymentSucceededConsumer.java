@@ -24,14 +24,15 @@ public class PaymentSucceededConsumer {
     @RabbitListener(queues = RabbitConfig.PAYMENT_QUEUE)
     @Transactional
     public void consume(PaymentSucceededEvent event) {
-        Order order = repository.findById(event.orderId()).orElse(null);
-        if (order == null) {
+        Order order = repository.findByIdForUpdate(event.orderId()).orElse(null);
+        if (order == null || Boolean.TRUE.equals(order.getDeleted())) {
             log.error("PaymentSucceeded received but order not found: orderId={}, paymentId={}",
                     event.orderId(), event.paymentId());
             return;
         }
-        if ("PAID".equals(order.getStatus())) {
-            log.info("PaymentSucceeded ignored as duplicate: orderId={}", event.orderId());
+        if (!"CREATED".equals(order.getStatus())) {
+            log.info("PaymentSucceeded ignored because order status is {}: orderId={}",
+                    order.getStatus(), event.orderId());
             return;
         }
         order.setStatus("PAID");

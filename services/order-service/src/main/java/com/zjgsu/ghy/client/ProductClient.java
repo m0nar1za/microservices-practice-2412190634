@@ -16,4 +16,8 @@ public interface ProductClient {
     @PutMapping("/api/products/{id}/deduct")
     ProductDeductResponse deduct(@PathVariable("id") Long id,
                                  @RequestParam("quantity") Integer quantity);
+
+    @PutMapping("/api/products/{id}/restore")
+    ProductDeductResponse restore(@PathVariable("id") Long id,
+                                  @RequestParam("quantity") Integer quantity);
 }
