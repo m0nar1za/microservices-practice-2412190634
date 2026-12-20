@@ -7,7 +7,7 @@
 
 ## 项目简介
 
-本项目是一个面向城市社区的线上生鲜团购平台，连接供应商、团长与社区居民，覆盖商品浏览、下单、库存扣减、订单生成等核心链路。当前版本按微服务架构组织：用户、商品、订单、通知、支付五个业务服务，各自拥有独立数据库，通过 Nacos 完成服务注册与发现；Week09 新增 `gateway-service` 统一入口和 JWT 认证授权；Week10 接入 Nacos Config，集中管理 dev/test 非敏感配置并支持动态刷新；Week11 接入 RabbitMQ，用 OrderCreated 事件异步累计商品销量；Week12 将 order-service 扩容到两个实例，验证网关分发、共享数据库和停实例/缩容；Week13 新增 notification-service，补订单金额/状态、Resilience4j 熔断和 Outbox；后续扩展了 payment-service、商品分类搜索、购物车、取消/超时关单、自提核销、用户地址，以及 Prometheus/Grafana/Zipkin 与 GitHub Actions。
+本项目是一个面向城市社区的线上生鲜团购平台，连接供应商、团长与社区居民，覆盖商品浏览、下单、库存扣减、订单生成等核心链路。当前版本按微服务架构组织：用户、商品、订单、通知、支付五个业务服务，各自拥有独立数据库，通过 Nacos 完成服务注册与发现；Week09 新增 `gateway-service` 统一入口和 JWT 认证授权；Week10 接入 Nacos Config，集中管理 dev/test 非敏感配置并支持动态刷新；Week11 接入 RabbitMQ，用 OrderCreated 事件异步累计商品销量；Week12 将 order-service 扩容到两个实例，验证网关分发、共享数据库和停实例/缩容；Week13 新增 notification-service，补订单金额/状态、Resilience4j 熔断和 Outbox；后续扩展了 payment-service、以及 Prometheus/Grafana/Zipkin 与 GitHub Actions。
 
 ## 测试账号与角色
 
@@ -20,12 +20,12 @@
 
 ## 目标用户
 
-- **居民（买家）**：浏览商品、参与团购、下单、凭提货码自提。
-- **团长**：管理自提点、分拣商品、核销提货码、佣金结算。
+- **居民（买家）**：浏览商品、参与团购、下单、支付。
+- **团长**：管理自提点、分拣商品、佣金结算。
 - **供应商**：管理商品、维护库存、处理供货订单。
 - **平台管理员**：审核资质、处理售后、查看报表。
 
-> 当前代码已实现五个业务服务、Gateway/JWT、Nacos 注册与配置、RabbitMQ 异步通知与销量、Outbox、Resilience4j、支付与订单状态联动、商品分类搜索、购物车、取消/超时关单、自提核销、用户地址，以及 Prometheus/Grafana/Zipkin 与 GitHub Actions 配置。
+> 当前代码已实现五个业务服务、Gateway/JWT、Nacos 注册与配置、RabbitMQ 异步通知与销量、Outbox、Resilience4j、支付与订单状态联动，以及 Prometheus/Grafana/Zipkin 与 GitHub Actions 配置。
 
 ## 系统架构
 
@@ -104,8 +104,6 @@ graph TD
 │   ├── message-test.sh       # Week11 异步消息测试
 │   ├── notification-test.sh  # Week13 通知服务测试
 │   ├── payment-test.sh       # 支付与订单状态联动测试
-│   ├── priority3-test.sh     # 第三优先级业务测试
-│   ├── timeout-test.sh       # 超时关单测试
 │   └── scaling-test.sh       # Week12 扩容与缩容验证
 ├── observability/             # Prometheus/Grafana/Zipkin 配置
 ├── compose.yaml
@@ -329,13 +327,7 @@ Week09 的 `auth-test.sh` 覆盖 13 项：公开健康检查、未登录 401、r
 | payment-service 支付业务 | 已完成 |
 | Prometheus/Grafana/Zipkin 接入 | 已完成配置 |
 | GitHub Actions CI | 已完成配置 |
-| 商品分类、关键词搜索 | 已完成 |
-| 购物车 | 已完成 |
-| 取消订单、超时关单、库存回补 | 已完成 |
-| 支付后自提核销 | 已完成 |
-| 用户收货地址 | 已完成 |
 | 分布式事务/最终一致性 | Outbox 已实现，Saga/退款未实现 |
-| 支付、核销、消息通知 | 已完成 |
 | 监控/链路追踪 | 已接入 Prometheus/Grafana/Zipkin |
 
 > 当前课程演示中数据库使用 root 账号；生产环境应为每个库创建独立账号并遵循最小权限。

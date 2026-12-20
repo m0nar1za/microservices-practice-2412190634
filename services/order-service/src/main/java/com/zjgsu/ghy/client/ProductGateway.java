@@ -21,10 +21,6 @@ public class ProductGateway {
         return productClient.deduct(productId, quantity);
     }
 
-    public ProductDeductResponse restore(Long productId, Integer quantity) {
-        return productClient.restore(productId, quantity);
-    }
-
     private ProductDeductResponse deductFallback(Long productId, Integer quantity, Throwable ex) {
         if (ex instanceof ProductNotFoundException notFound) {
             throw notFound;

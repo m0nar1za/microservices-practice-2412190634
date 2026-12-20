@@ -43,15 +43,4 @@ public class OrderController {
     public Order get(@PathVariable Long id) {
         return service.getOrder(id);
     }
-
-    @PostMapping("/{id}/cancel")
-    public Order cancel(@PathVariable Long id,
-                        @RequestHeader(value = "X-User-Id", required = false) Long userId) {
-        return service.cancelOrder(id, userId);
-    }
-
-    @PostMapping("/{id}/pickup")
-    public Order pickup(@PathVariable Long id, @RequestParam String pickupCode) {
-        return service.pickup(id, pickupCode);
-    }
 }
