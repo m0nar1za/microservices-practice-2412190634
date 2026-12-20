@@ -152,3 +152,4 @@ grocery.order.created.queue  0  0
 - `notification-service` 消费后，生成“订单已取消”通知，并按 `eventId` 幂等
 - 订单取消与 Outbox 写入在同一个本地事务中；再由 OutboxPublisher 定时发布
 - 取消订单和支付成功消费者使用订单行锁，支付事件不会把 `CANCELLED` 订单改成 `PAID`
+- 商品服务对同一商品使用商品行锁串行处理 `OrderCreated` / `OrderCancelled`；库存扣减与回补也使用同一行锁，避免并发下销量或库存丢更新

@@ -323,6 +323,7 @@ Week09 的 `auth-test.sh` 覆盖 13 项：公开健康检查、未登录 401、r
 | 订单状态、单价、总金额、创建时间 | 已完成 |
 | 未支付订单取消（CANCELLED + 逻辑删除）与库存回补 | 已完成 |
 | OrderCancelled 事件与销量/通知补偿 | 已完成 |
+| 商品行锁与库存/销量并发控制 | 已完成 |
 | Resilience4j 熔断与 fallback | 已完成 |
 | Outbox 本地消息表与定时发布 | 已完成 |
 | API 文档（docs/api.md） | 已完成 |

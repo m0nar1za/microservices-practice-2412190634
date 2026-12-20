@@ -4,6 +4,7 @@ import com.zjgsu.ghy.event.OrderCancelledEvent;
 import com.zjgsu.ghy.event.OrderCreatedEvent;
 import com.zjgsu.ghy.model.ProductSalesStat;
 import com.zjgsu.ghy.model.SalesEventLog;
+import com.zjgsu.ghy.repository.ProductRepository;
 import com.zjgsu.ghy.repository.ProductSalesStatRepository;
 import com.zjgsu.ghy.repository.SalesEventLogRepository;
 import org.springframework.stereotype.Service;
@@ -17,11 +18,14 @@ public class ProductSalesService {
     private static final String ORDER_CREATED = "ORDER_CREATED";
     private static final String ORDER_CANCELLED = "ORDER_CANCELLED";
 
+    private final ProductRepository productRepository;
     private final ProductSalesStatRepository salesStatRepository;
     private final SalesEventLogRepository eventLogRepository;
 
-    public ProductSalesService(ProductSalesStatRepository salesStatRepository,
+    public ProductSalesService(ProductRepository productRepository,
+                               ProductSalesStatRepository salesStatRepository,
                                SalesEventLogRepository eventLogRepository) {
+        this.productRepository = productRepository;
         this.salesStatRepository = salesStatRepository;
         this.eventLogRepository = eventLogRepository;
     }
@@ -29,6 +33,8 @@ public class ProductSalesService {
     @Transactional
     public boolean handle(OrderCreatedEvent event) {
         validate(event.eventId(), event.productId(), event.quantity());
+        // 同一商品的销量事件串行处理，避免 OrderCreated / OrderCancelled 并发读写销量。
+        productRepository.findByIdForUpdate(event.productId());
         if (eventLogRepository.existsById(event.eventId())) {
             return false;
         }
@@ -59,6 +65,7 @@ public class ProductSalesService {
     @Transactional
     public boolean handleCancellation(OrderCancelledEvent event) {
         validate(event.eventId(), event.productId(), event.quantity());
+        productRepository.findByIdForUpdate(event.productId());
         if (eventLogRepository.existsById(event.eventId())) {
             return false;
         }

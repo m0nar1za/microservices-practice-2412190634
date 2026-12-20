@@ -5,6 +5,7 @@ import com.zjgsu.ghy.model.Product;
 import com.zjgsu.ghy.repository.ProductRepository;
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.http.ResponseEntity;
+import org.springframework.transaction.annotation.Transactional;
 import org.springframework.web.bind.annotation.*;
 
 import java.util.List;
@@ -43,12 +44,13 @@ public class ProductController {
         return repository.findById(id).orElseThrow();
     }
 
+    @Transactional
     @PutMapping("/{id}/deduct")
     public ResponseEntity<?> deductStock(@PathVariable Long id, @RequestParam Integer quantity) {
         if (quantity == null || quantity <= 0) {
             return ResponseEntity.badRequest().body("quantity must be positive");
         }
-        Product product = repository.findById(id).orElse(null);
+        Product product = repository.findByIdForUpdate(id).orElse(null);
         if (product == null) {
             return ResponseEntity.status(404).body("Product not found");
         }
@@ -60,12 +62,13 @@ public class ProductController {
         return ResponseEntity.ok(new ProductDeductResponse(instanceId, product.getStock(), product.getPrice()));
     }
 
+    @Transactional
     @PutMapping("/{id}/restore")
     public ResponseEntity<?> restoreStock(@PathVariable Long id, @RequestParam Integer quantity) {
         if (quantity == null || quantity <= 0) {
             return ResponseEntity.badRequest().body("quantity must be positive");
         }
-        Product product = repository.findById(id).orElse(null);
+        Product product = repository.findByIdForUpdate(id).orElse(null);
         if (product == null) {
             return ResponseEntity.status(404).body("Product not found");
         }

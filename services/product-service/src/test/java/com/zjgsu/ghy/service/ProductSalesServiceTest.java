@@ -4,6 +4,7 @@ import com.zjgsu.ghy.event.OrderCancelledEvent;
 import com.zjgsu.ghy.event.OrderCreatedEvent;
 import com.zjgsu.ghy.model.ProductSalesStat;
 import com.zjgsu.ghy.model.SalesEventLog;
+import com.zjgsu.ghy.repository.ProductRepository;
 import com.zjgsu.ghy.repository.ProductSalesStatRepository;
 import com.zjgsu.ghy.repository.SalesEventLogRepository;
 import org.junit.jupiter.api.Test;
@@ -23,6 +24,9 @@ import static org.mockito.Mockito.when;
 
 @ExtendWith(MockitoExtension.class)
 class ProductSalesServiceTest {
+
+    @Mock
+    private ProductRepository productRepository;
 
     @Mock
     private ProductSalesStatRepository salesStatRepository;
