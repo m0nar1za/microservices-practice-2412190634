@@ -7,7 +7,7 @@
 
 ## 项目简介
 
-本项目是一个面向城市社区的线上生鲜团购平台，连接供应商、团长与社区居民，覆盖商品浏览、下单、库存扣减、订单生成等核心链路。当前版本按微服务架构组织：用户、商品、订单、通知、支付五个业务服务，各自拥有独立数据库，通过 Nacos 完成服务注册与发现；Week09 新增 `gateway-service` 统一入口和 JWT 认证授权；Week10 接入 Nacos Config，集中管理 dev/test 非敏感配置并支持动态刷新；Week11 接入 RabbitMQ，用 OrderCreated 事件异步累计商品销量；Week12 将 order-service 扩容到两个实例，验证网关分发、共享数据库和停实例/缩容；Week13 新增 notification-service，补订单金额/状态、Resilience4j 熔断和 Outbox；后续扩展了 payment-service、未支付订单取消（状态 CANCELLED + 逻辑删除）与库存回补，以及 Prometheus/Grafana/Zipkin 与 GitHub Actions。
+本项目是一个面向城市社区的线上生鲜团购平台，连接供应商、团长与社区居民，覆盖商品浏览、下单、库存扣减、订单生成等核心链路。当前版本按微服务架构组织：用户、商品、订单、通知、支付五个业务服务，各自拥有独立数据库，通过 Nacos 完成服务注册与发现；Week09 新增 `gateway-service` 统一入口和 JWT 认证授权；Week10 接入 Nacos Config，集中管理 dev/test 非敏感配置并支持动态刷新；Week11 接入 RabbitMQ，用 OrderCreated 事件异步累计商品销量；Week12 将 order-service 扩容到两个实例，验证网关分发、共享数据库和停实例/缩容；Week13 新增 notification-service，补订单金额/状态、Resilience4j 熔断和 Outbox；后续扩展了 payment-service、未支付订单取消（状态 CANCELLED + 逻辑删除、库存回补、OrderCancelled 销量/通知补偿），以及 Prometheus/Grafana/Zipkin 与 GitHub Actions。
 
 ## 测试账号与角色
 
@@ -25,7 +25,7 @@
 - **供应商**：管理商品、维护库存、处理供货订单。
 - **平台管理员**：审核资质、处理售后、查看报表。
 
-> 当前代码已实现五个业务服务、Gateway/JWT、Nacos 注册与配置、RabbitMQ 异步通知与销量、Outbox、Resilience4j、支付与订单状态联动、未支付订单取消（逻辑删除）与库存回补，以及 Prometheus/Grafana/Zipkin 与 GitHub Actions 配置。
+> 当前代码已实现五个业务服务、Gateway/JWT、Nacos 注册与配置、RabbitMQ 异步通知与销量、Outbox、Resilience4j、支付与订单状态联动、未支付订单取消（逻辑删除、库存回补、OrderCancelled 销量/通知补偿），以及 Prometheus/Grafana/Zipkin 与 GitHub Actions 配置。
 
 ## 系统架构
 
@@ -322,6 +322,7 @@ Week09 的 `auth-test.sh` 覆盖 13 项：公开健康检查、未登录 401、r
 | notification-service 业务服务 | 已完成 |
 | 订单状态、单价、总金额、创建时间 | 已完成 |
 | 未支付订单取消（CANCELLED + 逻辑删除）与库存回补 | 已完成 |
+| OrderCancelled 事件与销量/通知补偿 | 已完成 |
 | Resilience4j 熔断与 fallback | 已完成 |
 | Outbox 本地消息表与定时发布 | 已完成 |
 | API 文档（docs/api.md） | 已完成 |

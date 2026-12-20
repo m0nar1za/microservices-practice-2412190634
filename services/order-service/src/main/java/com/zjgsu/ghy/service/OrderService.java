@@ -2,6 +2,7 @@ package com.zjgsu.ghy.service;
 
 import com.zjgsu.ghy.client.ProductGateway;
 import com.zjgsu.ghy.dto.ProductDeductResponse;
+import com.zjgsu.ghy.event.OrderCancelledEvent;
 import com.zjgsu.ghy.event.OrderCreatedEvent;
 import com.zjgsu.ghy.exception.InsufficientStockException;
 import com.zjgsu.ghy.exception.ProductNotFoundException;
@@ -91,11 +92,29 @@ public class OrderService {
                     "only unpaid CREATED orders can be cancelled");
         }
 
-        // 先回补库存，再保存取消状态；库存服务失败时本地事务不会提交。
-        productGateway.restore(order.getProductId(), order.getQuantity());
+        try {
+            // 先回补库存，再保存取消状态；库存服务失败时本地事务不会提交。
+            productGateway.restore(order.getProductId(), order.getQuantity());
+        } catch (ProductServiceUnavailableException e) {
+            throw new ResponseStatusException(HttpStatus.SERVICE_UNAVAILABLE,
+                    "Product service unavailable");
+        } catch (ProductNotFoundException e) {
+            throw new ResponseStatusException(HttpStatus.NOT_FOUND, "Product not found");
+        }
+
         order.setStatus("CANCELLED");
         order.setDeleted(true);
-        return repository.save(order);
+        Order saved = repository.save(order);
+        outboxService.record(new OrderCancelledEvent(
+                UUID.randomUUID().toString(),
+                "ORDER_CANCELLED",
+                saved.getId(),
+                saved.getUserId(),
+                saved.getProductId(),
+                saved.getQuantity(),
+                Instant.now().toString()
+        ));
+        return saved;
     }
 
     public Order getOrder(Long id) {

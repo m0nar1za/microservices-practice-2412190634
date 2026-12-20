@@ -2,6 +2,7 @@ package com.zjgsu.ghy.service;
 
 import com.zjgsu.ghy.client.ProductGateway;
 import com.zjgsu.ghy.dto.ProductDeductResponse;
+import com.zjgsu.ghy.event.OrderCancelledEvent;
 import com.zjgsu.ghy.event.OrderCreatedEvent;
 import com.zjgsu.ghy.exception.InsufficientStockException;
 import com.zjgsu.ghy.exception.ProductNotFoundException;
@@ -70,7 +71,7 @@ class OrderServiceTest {
 
         assertEquals(404, exception.getStatusCode().value());
         verify(repository, never()).save(any(Order.class));
-        verify(outboxService, never()).record(any());
+        verify(outboxService, never()).record(any(OrderCreatedEvent.class));
     }
 
     @Test
@@ -83,7 +84,7 @@ class OrderServiceTest {
 
         assertEquals(409, exception.getStatusCode().value());
         verify(repository, never()).save(any(Order.class));
-        verify(outboxService, never()).record(any());
+        verify(outboxService, never()).record(any(OrderCreatedEvent.class));
     }
 
     @Test
@@ -96,7 +97,7 @@ class OrderServiceTest {
 
         assertEquals(503, exception.getStatusCode().value());
         verify(repository, never()).save(any(Order.class));
-        verify(outboxService, never()).record(any());
+        verify(outboxService, never()).record(any(OrderCreatedEvent.class));
     }
 
     @Test
@@ -113,6 +114,7 @@ class OrderServiceTest {
         assertEquals("CANCELLED", result.getStatus());
         assertTrue(result.getDeleted());
         verify(productGateway).restore(1L, 2);
+        verify(outboxService).record(any(OrderCancelledEvent.class));
         verify(repository).save(order);
     }
 

@@ -2,7 +2,7 @@
 
 ## 1. 领域事件
 
-场景：订单创建成功后，订单服务发布 `OrderCreated` 事件；商品服务异步消费该事件，累计商品销量。销量统计不阻塞下单响应，属于适合异步解耦的跨服务业务。
+场景：订单创建成功后，订单服务发布 `OrderCreated` 事件；商品服务异步消费该事件，累计商品销量。订单取消后发布 `OrderCancelled` 事件，商品服务扣回销量，通知服务生成取消通知。
 
 | 项目 | 内容 |
 |---|---|
@@ -44,9 +44,9 @@
         │
         ▼
 order-service
-  1. 创建订单（本地事务）
+  1. 创建订单 + 记录 Outbox（同一个本地事务）
   2. 提交事务
-  3. @TransactionalEventListener(AFTER_COMMIT)
+  3. OutboxPublisher 定时读取 PENDING 事件
   4. 发送 OrderCreated 到 grocery.order.events
         │ routing key: order.created
         ▼
@@ -63,7 +63,7 @@ product-service
 GET /api/products/{id}/sales 可观察到销量变化
 ```
 
-生产者只在订单事务提交后发送消息，避免消费者读到未提交订单。消费者使用 `eventId` 作为 `sales_event_log` 主键，重复消息会被忽略。
+订单与 Outbox 事件在同一个本地事务中保存，发布失败时由定时器重试。消费者使用 `eventId` 作为 `sales_event_log` 主键，重复消息会被忽略。
 
 ## 3. RabbitMQ 集成
 
@@ -98,11 +98,11 @@ http://127.0.0.1:15672
 
 ## 4. 可靠性处理
 
-- 生产端：`@TransactionalEventListener(phase = AFTER_COMMIT)`，订单提交成功后才发送；发送失败写入 ERROR 日志。
+- 生产端：订单与 Outbox 事件写在同一本地事务，OutboxPublisher 定时发布，失败按次数重试。
 - 消费端：`spring.rabbitmq.listener.simple.retry` 开启，最多 3 次，间隔 1 秒；`default-requeue-rejected: false`，超过重试次数不再无限回队。
 - 幂等：`sales_event_log.event_id` 主键，重复消息只记录一次。
 - 失败日志：生产者和消费者都记录 `eventId`、`orderId`、异常堆栈。
-- 当前未实现本地消息表/Outbox，生产端发送失败只能记录日志；后续可补 Outbox 和定时补偿。
+- 当前使用本地消息表（Outbox）保证订单与事件一致；发布器失败会记录 attempts，超过 5 次标记 FAILED。
 
 ## 5. 验证
 
@@ -131,3 +131,24 @@ grocery.order.created.queue  0  0
 3. `order-service` 日志：`OrderCreated published: eventId=..., orderId=..., productId=..., quantity=...`。
 4. `product-service` 日志：`OrderCreated consumed: eventId=..., orderId=..., productId=..., quantity=...`。
 5. `GET /api/products/{id}/sales` 在消息消费后从 `0` 变为 `2`。
+
+## 7. OrderCancelled 补偿事件
+
+订单只有未支付 `CREATED` 状态可以取消。取消成功后，订单服务在同一本地事务中保存 `OrderCancelled` Outbox 事件：
+
+| 项目 | 内容 |
+|---|---|
+| 事件名称 | `OrderCancelled` |
+| 事件类型 | `ORDER_CANCELLED` |
+| 生产者 | `order-service` |
+| Exchange | `grocery.order.events` |
+| Routing Key | `order.cancelled` |
+| 商品服务队列 | `grocery.order.cancelled.queue` |
+| 通知服务队列 | `grocery.notification.cancelled.queue` |
+
+补偿逻辑：
+
+- `product-service` 消费后，按订单数量扣回 `product_sales_stats.sold_quantity`，并使用 `sales_event_log` 记录取消事件，按 `eventId` 幂等
+- `notification-service` 消费后，生成“订单已取消”通知，并按 `eventId` 幂等
+- 订单取消与 Outbox 写入在同一个本地事务中；再由 OutboxPublisher 定时发布
+- 取消订单和支付成功消费者使用订单行锁，支付事件不会把 `CANCELLED` 订单改成 `PAID`

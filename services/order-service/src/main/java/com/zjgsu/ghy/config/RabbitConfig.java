@@ -16,6 +16,7 @@ public class RabbitConfig {
     public static final String EXCHANGE = "grocery.order.events";
     public static final String QUEUE = "grocery.order.created.queue";
     public static final String ROUTING_KEY = "order.created";
+    public static final String CANCELLED_ROUTING_KEY = "order.cancelled";
 
     public static final String PAYMENT_EXCHANGE = "grocery.payment.events";
     public static final String PAYMENT_QUEUE = "grocery.payment.succeeded.queue";

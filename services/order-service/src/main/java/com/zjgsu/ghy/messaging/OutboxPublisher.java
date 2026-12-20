@@ -2,6 +2,7 @@ package com.zjgsu.ghy.messaging;
 
 import com.fasterxml.jackson.databind.ObjectMapper;
 import com.zjgsu.ghy.config.RabbitConfig;
+import com.zjgsu.ghy.event.OrderCancelledEvent;
 import com.zjgsu.ghy.event.OrderCreatedEvent;
 import com.zjgsu.ghy.model.OutboxEvent;
 import com.zjgsu.ghy.repository.OutboxEventRepository;
@@ -38,21 +39,36 @@ public class OutboxPublisher {
         List<OutboxEvent> pending = repository.findTop20ByStatusOrderByIdAsc("PENDING");
         for (OutboxEvent outbox : pending) {
             try {
-                OrderCreatedEvent event = objectMapper.readValue(outbox.getPayload(), OrderCreatedEvent.class);
-                rabbitTemplate.convertAndSend(RabbitConfig.EXCHANGE, RabbitConfig.ROUTING_KEY, event);
+                publish(outbox);
                 outbox.setStatus("PUBLISHED");
                 outbox.setPublishedAt(Instant.now().toString());
-                log.info("Outbox event published: eventId={}, orderId={}",
-                        event.eventId(), event.orderId());
             } catch (Exception ex) {
                 outbox.setAttempts(outbox.getAttempts() + 1);
                 if (outbox.getAttempts() >= 5) {
                     outbox.setStatus("FAILED");
                 }
-                log.error("Failed to publish outbox event: eventId={}, attempts={}",
-                        outbox.getEventId(), outbox.getAttempts(), ex);
+                log.error("Failed to publish outbox event: eventId={}, eventType={}, attempts={}",
+                        outbox.getEventId(), outbox.getEventType(), outbox.getAttempts(), ex);
             }
             repository.save(outbox);
         }
+    }
+
+    private void publish(OutboxEvent outbox) throws Exception {
+        if ("ORDER_CREATED".equals(outbox.getEventType())) {
+            OrderCreatedEvent event = objectMapper.readValue(outbox.getPayload(), OrderCreatedEvent.class);
+            rabbitTemplate.convertAndSend(RabbitConfig.EXCHANGE, RabbitConfig.ROUTING_KEY, event);
+            log.info("OrderCreated published: eventId={}, orderId={}",
+                    event.eventId(), event.orderId());
+            return;
+        }
+        if ("ORDER_CANCELLED".equals(outbox.getEventType())) {
+            OrderCancelledEvent event = objectMapper.readValue(outbox.getPayload(), OrderCancelledEvent.class);
+            rabbitTemplate.convertAndSend(RabbitConfig.EXCHANGE, RabbitConfig.CANCELLED_ROUTING_KEY, event);
+            log.info("OrderCancelled published: eventId={}, orderId={}",
+                    event.eventId(), event.orderId());
+            return;
+        }
+        throw new IllegalArgumentException("Unsupported outbox event type: " + outbox.getEventType());
     }
 }

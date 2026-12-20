@@ -16,6 +16,8 @@ public class RabbitConfig {
     public static final String EXCHANGE = "grocery.order.events";
     public static final String QUEUE = "grocery.order.created.queue";
     public static final String ROUTING_KEY = "order.created";
+    public static final String CANCELLED_QUEUE = "grocery.order.cancelled.queue";
+    public static final String CANCELLED_ROUTING_KEY = "order.cancelled";
 
     @Bean
     public TopicExchange orderExchange() {
@@ -30,6 +32,16 @@ public class RabbitConfig {
     @Bean
     public Binding orderCreatedBinding(Queue orderCreatedQueue, TopicExchange orderExchange) {
         return BindingBuilder.bind(orderCreatedQueue).to(orderExchange).with(ROUTING_KEY);
+    }
+
+    @Bean
+    public Queue orderCancelledQueue() {
+        return QueueBuilder.durable(CANCELLED_QUEUE).build();
+    }
+
+    @Bean
+    public Binding orderCancelledBinding(Queue orderCancelledQueue, TopicExchange orderExchange) {
+        return BindingBuilder.bind(orderCancelledQueue).to(orderExchange).with(CANCELLED_ROUTING_KEY);
     }
 
     @Bean

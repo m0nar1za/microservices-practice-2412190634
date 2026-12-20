@@ -19,6 +19,12 @@ public class SalesEventLog {
     @Column(name = "consumed_at", nullable = false)
     private String consumedAt;
 
+    @Column(name = "order_id")
+    private Long orderId;
+
+    @Column(name = "event_type")
+    private String eventType;
+
     public SalesEventLog() {
     }
 
@@ -27,6 +33,16 @@ public class SalesEventLog {
         this.productId = productId;
         this.quantity = quantity;
         this.consumedAt = consumedAt;
+    }
+
+    public SalesEventLog(String eventId, Long productId, Integer quantity, String consumedAt,
+                         Long orderId, String eventType) {
+        this.eventId = eventId;
+        this.productId = productId;
+        this.quantity = quantity;
+        this.consumedAt = consumedAt;
+        this.orderId = orderId;
+        this.eventType = eventType;
     }
 
     public String getEventId() { return eventId; }
@@ -40,4 +56,10 @@ public class SalesEventLog {
 
     public String getConsumedAt() { return consumedAt; }
     public void setConsumedAt(String consumedAt) { this.consumedAt = consumedAt; }
+
+    public Long getOrderId() { return orderId; }
+    public void setOrderId(Long orderId) { this.orderId = orderId; }
+
+    public String getEventType() { return eventType; }
+    public void setEventType(String eventType) { this.eventType = eventType; }
 }

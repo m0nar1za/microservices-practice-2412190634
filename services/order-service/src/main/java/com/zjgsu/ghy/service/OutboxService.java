@@ -2,6 +2,7 @@ package com.zjgsu.ghy.service;
 
 import com.fasterxml.jackson.core.JsonProcessingException;
 import com.fasterxml.jackson.databind.ObjectMapper;
+import com.zjgsu.ghy.event.OrderCancelledEvent;
 import com.zjgsu.ghy.event.OrderCreatedEvent;
 import com.zjgsu.ghy.model.OutboxEvent;
 import com.zjgsu.ghy.repository.OutboxEventRepository;
@@ -23,9 +24,18 @@ public class OutboxService {
 
     @Transactional
     public void record(OrderCreatedEvent event) {
+        record(event.eventId(), event.eventType(), event);
+    }
+
+    @Transactional
+    public void record(OrderCancelledEvent event) {
+        record(event.eventId(), event.eventType(), event);
+    }
+
+    private void record(String eventId, String eventType, Object event) {
         OutboxEvent outbox = new OutboxEvent();
-        outbox.setEventId(event.eventId());
-        outbox.setEventType(event.eventType());
+        outbox.setEventId(eventId);
+        outbox.setEventType(eventType);
         try {
             outbox.setPayload(objectMapper.writeValueAsString(event));
         } catch (JsonProcessingException ex) {

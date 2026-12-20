@@ -1,5 +1,6 @@
 package com.zjgsu.ghy.service;
 
+import com.zjgsu.ghy.event.OrderCancelledEvent;
 import com.zjgsu.ghy.event.OrderCreatedEvent;
 import com.zjgsu.ghy.model.ProductSalesStat;
 import com.zjgsu.ghy.model.SalesEventLog;
@@ -13,6 +14,9 @@ import java.time.Instant;
 @Service
 public class ProductSalesService {
 
+    private static final String ORDER_CREATED = "ORDER_CREATED";
+    private static final String ORDER_CANCELLED = "ORDER_CANCELLED";
+
     private final ProductSalesStatRepository salesStatRepository;
     private final SalesEventLogRepository eventLogRepository;
 
@@ -24,14 +28,17 @@ public class ProductSalesService {
 
     @Transactional
     public boolean handle(OrderCreatedEvent event) {
-        if (event.eventId() == null || event.eventId().isBlank()) {
-            throw new IllegalArgumentException("eventId is required");
-        }
+        validate(event.eventId(), event.productId(), event.quantity());
         if (eventLogRepository.existsById(event.eventId())) {
             return false;
         }
-        if (event.productId() == null || event.quantity() == null || event.quantity() <= 0) {
-            throw new IllegalArgumentException("productId and positive quantity are required");
+        if (event.orderId() != null
+                && eventLogRepository.existsByOrderIdAndEventType(event.orderId(), ORDER_CANCELLED)) {
+            // 取消事件先到：创建事件只记录，不再增加销量，避免乱序后销量虚增。
+            eventLogRepository.save(new SalesEventLog(
+                    event.eventId(), event.productId(), event.quantity(),
+                    Instant.now().toString(), event.orderId(), event.eventType()));
+            return true;
         }
 
         ProductSalesStat stat = salesStatRepository.findByProductId(event.productId())
@@ -44,8 +51,38 @@ public class ProductSalesService {
         stat.setSoldQuantity(stat.getSoldQuantity() + event.quantity());
         salesStatRepository.save(stat);
         eventLogRepository.save(new SalesEventLog(
-                event.eventId(), event.productId(), event.quantity(), Instant.now().toString()));
+                event.eventId(), event.productId(), event.quantity(), Instant.now().toString(),
+                event.orderId(), event.eventType()));
         return true;
+    }
+
+    @Transactional
+    public boolean handleCancellation(OrderCancelledEvent event) {
+        validate(event.eventId(), event.productId(), event.quantity());
+        if (eventLogRepository.existsById(event.eventId())) {
+            return false;
+        }
+
+        if (event.orderId() != null
+                && eventLogRepository.existsByOrderIdAndEventType(event.orderId(), ORDER_CREATED)) {
+            salesStatRepository.findByProductId(event.productId()).ifPresent(stat -> {
+                stat.setSoldQuantity(Math.max(0L, stat.getSoldQuantity() - event.quantity()));
+                salesStatRepository.save(stat);
+            });
+        }
+        eventLogRepository.save(new SalesEventLog(
+                event.eventId(), event.productId(), event.quantity(), Instant.now().toString(),
+                event.orderId(), event.eventType()));
+        return true;
+    }
+
+    private void validate(String eventId, Long productId, Integer quantity) {
+        if (eventId == null || eventId.isBlank()) {
+            throw new IllegalArgumentException("eventId is required");
+        }
+        if (productId == null || quantity == null || quantity <= 0) {
+            throw new IllegalArgumentException("productId and positive quantity are required");
+        }
     }
 
     public long soldQuantity(Long productId) {

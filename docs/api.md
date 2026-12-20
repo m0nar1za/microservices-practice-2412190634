@@ -201,3 +201,5 @@ POST /api/orders/{id}/cancel
 - 取消后 `GET /api/orders/{id}` 返回 `404`，但数据库记录仍然保留
 - 支付成功消费者只接受 `CREATED` 订单，已取消订单不会被支付事件改回 `PAID`
 - 取消和支付消费均使用订单行锁，避免并发重复处理
+- 取消时在同一本地事务中记录 `ORDER_CANCELLED` 到 Outbox，随后发布 `OrderCancelled` 事件
+- 商品服务消费 `OrderCancelled` 后扣回对应销量；通知服务生成“订单已取消”通知
